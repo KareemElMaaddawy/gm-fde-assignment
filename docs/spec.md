@@ -19,7 +19,7 @@ Connecting and handing over are simulated: they write a record and show on the p
 
 ## 2. Stack
 
-Python 3.13 and `uv` · LangChain `create_agent` on LangGraph · LiveKit Agents with a local `livekit-server --dev` · SQLite · Langfuse Cloud · FastAPI and one static page.
+Python 3.13 and `uv` · LangChain `create_agent` on LangGraph · LiveKit Agents with a local `livekit-server --dev` · SQLite · Langfuse Cloud · FastAPI and one static page, which loads `livekit-client@2.25.0` from a CDN.
 
 Two keys cover every model:
 
@@ -54,7 +54,8 @@ browser ─ LiveKit ─ VAD + streaming STT ─► create_agent ─► speech gu
 | Preemptive generation | off | Otherwise tools can run before the caller finishes |
 | Agent instructions | `Agent(instructions="")` | The prompt lives in `create_agent` |
 | Speech hints (`keywords`) | never client or party names | They would leave the building and bias hearing |
-| Silence | re-prompt once, then hand over | |
+| Echo warm-up | `aec_warmup_duration=None` | The default ignores interruptions and feeds STT silence for the first 3 s the agent speaks, so a caller talking over the greeting is lost. The browser cancels echo. Restore the default if the agent interrupts itself |
+| Silence | re-prompt once, then hand over | Built in iteration 4, when handover exists on voice |
 
 The page shows Listening / Thinking / Speaking. Push-to-talk is the fallback if turn detection misbehaves in the demo room.
 
@@ -64,7 +65,7 @@ An interruption cancels the run, possibly in the middle of a tool. Three rules f
 
 1. **Repair history.** A cancelled tool call has no result, which makes the next model request invalid. `RepairHistory` fills the gap before the model runs.
 2. **Shield writes.** Every database write runs in `asyncio.shield` and is idempotent per call, so it either happens once or not at all.
-3. **Only a heard offer can be booked.** The voice layer marks a reply as interrupted. `book` refuses if the offer was interrupted, and the agent offers again.
+3. **Only a heard offer can be booked.** The voice layer marks a reply as heard only once it has played in full without interruption. `book` refuses anything not proven heard, and the agent offers again. A mark for *interrupted* would fail open: a reply cut off before its first audio adds no message to mark.
 
 The outcome of a call is read from the database, never from graph state, because a write can survive a cancelled run.
 
@@ -140,6 +141,7 @@ Two failed tries by someone who says they are a client: hand over.
 - **Blocked:** regenerate once. Blocked again: neutral line and hand over.
 - **Speak** once, in `after_agent`: the scripted line if the call has an outcome, otherwise the reply that passed, otherwise the technical line. The spoken text must equal the stored message, or the adapter duplicates history.
 - **Built-in failures must not reach the caller.** By default `ModelRetryMiddleware` returns the raw provider error as a reply, and the call limit returns its own message. Neither passed the check, so the technical line is spoken instead.
+- **Nothing may end in silence.** Some failures skip the middleware: a tool that raises, an error `retry_on` rejects, a request that hangs. A backstop in `Agent.llm_node` speaks the technical line for all of them. Limits: 8 s per model request, one retry, 20 s per run, 6 model calls. The OpenRouter client needs `model_kwargs={"retries": None}`, because `max_retries=0` still retries server errors for up to an hour.
 
 Once a call has an outcome, `before_agent` ends every later turn with the closing line. The four outcome tools use `return_direct`, which skips a model call and means a refusal sounds the same whatever the reason.
 
@@ -217,7 +219,7 @@ Scripted calls, numbered as in discovery section 10, run by text through the sam
 | **1** | Data and rules, no AI | Unit tests pass for section 5 | 1.5 h |
 | **2** | Text agent in the terminal | Calls 1, 10, 16 and 22 work | 1.5 h |
 | **3** | Evals in Langfuse | Sixteen calls run, matrices visible, zero tier-0 | 1.5 h |
-| **4** | Real agent on voice, plus one page: call list, transcript, decision and why | A call works end to end, including an interruption during an offer, and its decision can be read | 1.5 h |
+| **4** | Real agent on voice, silence handling, plus one page: call list, transcript, decision and why | A call works end to end, including an interruption during an offer, and its decision can be read | 1.5 h |
 | **5** | Scale check, held-out calls, **freeze**, backup recording, rehearsal | Scale check passes, held-out result reported, ten-minute walkthrough timed | 1 h |
 
 If time runs short, drop the page (show Langfuse), then the model judge. Keep the conflict check, the evals and the scale check.
@@ -236,4 +238,4 @@ If time runs short, drop the page (show Langfuse), then the model judge. Keep th
 
 **Proven offline** with the installed packages and a fake model: in `custom` mode tool output is not spoken; regenerating a blocked reply; one spoken write from `after_agent`; `return_direct` ending the turn without a model call; interrupting a tool through a real `AgentSession` leaves invalid history without repair and valid history with it; a shielded write survives; the voice settings in 3.1 are accepted.
 
-**Not proven, so iteration 0 tests them live:** OpenAI streaming transcription and OpenRouter speech through LiveKit; tools plus reasoning effort in one OpenRouter request (every listed endpoint advertises both; OpenAI's own Chat Completions does not combine them); real latency; whether an interrupted reply is marked before the next run starts (3.2 rule 3).
+**Not proven, so iteration 0 tests them live:** OpenAI streaming transcription and OpenRouter speech through LiveKit; tools plus reasoning effort in one OpenRouter request (every listed endpoint advertises both; OpenAI's own Chat Completions does not combine them); real latency; whether a reply is marked heard, or not, before the next run starts (3.2 rule 3, tested offline).
