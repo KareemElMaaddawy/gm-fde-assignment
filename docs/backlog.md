@@ -1,6 +1,6 @@
 # Backlog: the fuller design, deferred
 
-> **Not part of v1.** Build from [spec.md](spec.md). This is the detailed design we considered, kept for later iterations and for explaining what was cut and why. Where the two differ, spec.md wins.
+> **Not part of v1.** Build from [spec.md](spec.md). This is the detailed design we considered, kept for later iterations and for explaining what was cut and why. Where the two differ, spec.md wins. Moved into v1 since: interruptions with history repair and shielded writes, streaming transcription on an OpenAI key, and the scale check. Moved out of v1: Supabase. Decided since: Q11, as recommended.
 
 
 Status: **draft 2.** Q1-Q8 and Q10 decided; Q9 and Q11 open (section 13).

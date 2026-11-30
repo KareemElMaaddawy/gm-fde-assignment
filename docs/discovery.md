@@ -285,13 +285,13 @@ Design notes, checked against the Langfuse docs:
 | # | Question | Decision | Status |
 |---|---|---|---|
 | D1 | What does the POC optimize for? | Right-Outcome Rate, with zero tier-0 failures as a hard gate | Decided |
-| D2 | Possible conflict? | Types A, B and C (section 6) all go to the receptionist: no connecting, no booking, same neutral wording | Decided |
+| D2 | Possible conflict? | Types A, B and C (section 6) all go to the receptionist: no connecting, no booking, same neutral wording. Refined in spec 5: once identity is verified, only the same name holds | Decided |
 | D3 | What does a matched caller unlock? | Routing and booking only, plus general information such as office hours. Nothing about a person, matter or booking. Answering booking questions is a later nice-to-have | Decided: general facts only |
 | D4 | Own lawyer busy? | Their next slot first; a colleague if urgent or over one business day away | Decided |
 | D5 | Are internal meetings interruptible? | No. Tier-1 urgencies go to the receptionist, who may interrupt | Decided: if a suitable lawyer is free and the conflict check is clear, connect directly |
 | D6 | Over-escalation budget | 20% | Decided |
 | D7 | Voice or text? | Voice demo. Text evals, plus a small voice slice for names (section 14) | Decided |
-| D8 | Voice architecture | **Cascade** (speech-to-text, LLM, text-to-speech) | Decided. Vendors chosen in the spec |
+| D8 | Voice architecture | **Cascade** (speech-to-text, LLM, text-to-speech) | Decided. Vendors and interruption settings are in spec 2 and 3 |
 
 ## 14. Voice architecture
 
