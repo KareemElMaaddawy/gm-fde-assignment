@@ -213,16 +213,14 @@ Scripted calls, numbered as in discovery section 10, run by text through the sam
 
 ## 8. Iterations
 
-| # | Build | Done when | Time |
-|---|---|---|---|
-| **0** | Voice skeleton: browser, local LiveKit, a stub agent with one slow tool, both keys | You speak and it answers; tool output is never spoken; interrupting mid-tool leaves valid history; one live request combines tools with reasoning effort; latency measured | 1.5 h |
-| **1** | Data and rules, no AI | Unit tests pass for section 5 | 1.5 h |
-| **2** | Text agent in the terminal | Calls 1, 10, 16 and 22 work | 1.5 h |
-| **3** | Evals in Langfuse | Sixteen calls run, matrices visible, zero tier-0 | 1.5 h |
-| **4** | Real agent on voice, silence handling, plus one page: call list, transcript, decision and why | A call works end to end, including an interruption during an offer, and its decision can be read | 1.5 h |
-| **5** | Scale check, held-out calls, **freeze**, backup recording, rehearsal | Scale check passes, held-out result reported, ten-minute walkthrough timed | 1 h |
-
-If time runs short, drop the page (show Langfuse), then the model judge. Keep the conflict check, the evals and the scale check.
+| # | Build | Done when |
+|---|---|---|
+| **0** | Voice skeleton: browser, local LiveKit, a stub agent with one slow tool, both keys | You speak and it answers; tool output is never spoken; interrupting mid-tool leaves valid history; one live request combines tools with reasoning effort; latency measured |
+| **1** | Data and rules, no AI | Unit tests pass for section 5 |
+| **2** | Text agent in the terminal | Calls 1, 10, 16 and 22 work |
+| **3** | Evals in Langfuse | Sixteen calls run, matrices visible, zero tier-0 |
+| **4** | Real agent on voice, silence handling, plus one page: call list, transcript, decision and why | A call works end to end, including an interruption during an offer, and its decision can be read |
+| **5** | Scale check, held-out calls, **freeze**, backup recording, rehearsal | Scale check passes, held-out result reported, ten-minute walkthrough timed |
 
 ## 9. Simple choices made for v1
 
