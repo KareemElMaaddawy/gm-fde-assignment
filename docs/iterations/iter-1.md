@@ -136,3 +136,57 @@ Without `data/raw` the 39 tests in `tests/realdata/` skip, and A4 and A9 then re
 - The voice suite is still the slow part of the unit tests. The A4 file adds 10 s.
 
 ## Verdict (verifier)
+
+**ACCEPT.** The committed code does what the plan says, and every number in the plan reproduces. Verified at `c0b1db3` in a fresh clone with its own venv, no `.env` and a copy of `data/raw`. The code on `main` is identical: only documents changed since.
+
+**Merged before this verdict** (`f57b634`, at the user's request). AGENTS.md asks for the verdict first. Nothing found here would have stopped the merge.
+
+| ID | Reran? | Result | Matches the report? |
+|---|---|---|---|
+| A1 | Yes | `54 passed, 3 xfailed` | Yes |
+| A2 | Yes | `113 passed, 2 xfailed` | Yes |
+| A3 | Yes | `66 passed, 4 xfailed` | Yes |
+| A4 | Yes | `4 passed, 2 xfailed` | Yes |
+| A5 | Yes | `19 passed, 2 xfailed` | Yes |
+| A6 | Yes | `57 passed, 4 xfailed` | Yes |
+| A7 | Yes, 10 times | `22 passed, 2 xfailed` each time, no flake | Yes |
+| A8 | Yes | `61 passed, 5 xfailed` | Yes |
+| A9 | Yes | `13 passed` | Yes |
+| A10 | Yes | `23 passed` | Yes |
+
+**Standing checks:** format, lint and types clean; unit tests `480 passed, 6 deselected, 33 xfailed in 85.18s`. All eight code commits pass format, lint, types and the tests of `domain`, `data` and `realdata` that exist at that commit. Every mutant named in the plan exists and is strict. The plan was not edited after it was committed.
+
+**Beyond the criteria**, each run against the committed code:
+- **`decide` and `suitable` against an oracle** written from spec 5, the plan and the report's disclosed decisions, over 400 invented firms and calendars: 7,372,800 cases, 0 differences, 0 unsafe connections or bookings. It shares the report's readings, so it does not test those readings. It uses one area.
+- **Booking race** in separate processes, 8 trials: 6 calls for one slot, always 1 winner; one call in 2 processes asking for several slots, always 1 booking.
+- **Measured numbers:** 91, 92 and 95 of 95 clients, 14 of 365, 4 and 17 of 183, all as reported. Median per call: conflict check 1.0 ms, reading the book 2.9 ms, lawyers 1.3 ms, calendar 1.9 ms, slightly under the report.
+- **Raw files:** every matter in `lawyers.json` is also in `clients.json`; the calendar's window and hours match the code; no client or insurer is exempt as a public body; 4 open matters have an own lawyer who is dropped, all on leave.
+- **Privacy:** no birth date, phone or email from the files in any file this iteration touched under `src/` or `tests/`, or in this one. `data/raw` and `.env` are not tracked. Held-out calls 9, 14, 15 and 21 are in no test.
+
+**Spec mismatches found in the diff:**
+- **A lawyer asked for by name does not go first on the client's own matter.** Spec 5 says they go first if they pass the filters. The code puts the own lawyer first, even when the requested lawyer is free now and the own lawyer only has a later slot. Spec row 5 reads the other way, so the spec is unclear. Disclosed in the report. **The user should settle it in the spec before `find_option` is built.**
+- **An asked-for later time is ignored on urgent calls.** The spec is silent, and it changes behaviour. Disclosed.
+- **Co., LP, Ltee and ULC are kept when comparing,** though spec 5 says "Inc., Ltd. ... and so on". Disclosed, with a good reason (surnames). No name on file ends in one.
+- The spec has moved on since this plan (`outcomes`, *incomplete*, new company). The code does not do these. They are iteration 2's, not a fault here.
+
+**Found, not in the report:** **"Inc." alone as the other side is `clear`**, because `words` always keeps the last word. The report says a name with nothing left is held, and this one keeps "inc". Unlikely from a caller. Iteration 2's *incomplete* rule exempts names with a legal suffix, so as written it would not catch this either.
+
+**Criteria that would pass even if the rule were broken.** 131 one-line mutations ran against the tests of `domain`, `data`, `realdata`, layers and settings. 121 were caught, 10 survived, and 2 more did not apply. Three survivors change nothing I could find: combining marks are dropped anyway, real slots are aligned, and the company endings from parties change no kind in the data. One is the safer behaviour: dropping a lone suffix holds it. **Six are real gaps:**
+- **Closed own matters.** If they no longer earn own-matter treatment, 5 of 532 gate results change and no test fails.
+- **`handoffs` unique per call.** Nothing tests it, and spec 3.2 rule 2 will rely on it.
+- **A company with no phone on file.** If the check for an empty phone goes, a blank phone would match it. No client has one today.
+- **`ingest` exit code.** Returning 0 when a matter has no area or side is not caught.
+- **Several matters with one lawyer:** "newest" is not pinned, only the topic.
+- **Jr. and Sr.** are dropped, and nothing tests it.
+
+A9 call 16 sets `handled=False` by hand, so it only proves row 3. Whether the firm handles a request is decided in iteration 2.
+
+**Not verified:** 10x data and the 50 ms limit (iteration 5). Summaries worded differently from these. Anything the model extracts. The report's account of which tests came before which code, its own mutation counts, and the cause of its first A4 failure: the history does not show them.
+
+**Must fix before merge:** nothing.
+
+**Fix in iteration 2, before the tools that rely on them:**
+1. A test that a second handoff for a call is refused, when `handoffs` is first written.
+2. A name that is only a legal suffix is never `clear`.
+3. Tests for the closed own-matter and empty-phone gaps.
+4. Iteration 0's second-offer test (A5 there), still to do before `book` exists.
