@@ -126,12 +126,39 @@ A tool turn needs two model calls. Subtracting the 3 s tool leaves about 3.4 s a
 
 ## Verdict (verifier)
 
-**ACCEPT or REJECT**
+**ACCEPT.** The committed code does what the plan says. Three criteria are weaker than they look, listed below. Verified at `0edc363`: offline in a fresh clone with its own venv and no `.env`, live in the main checkout. Verification was cut short at the user's request; what was skipped is listed.
 
 | ID | Reran? | Result | Matches the report? |
 |---|---|---|---|
-| A1 | | | |
+| A1 | In part: a scripted caller, not a human, browser or microphone | Greeting, answer, slow lookup without the secret, a normal answer after talking over the tool, and an interrupted reply, on real LiveKit and providers | Yes, for those. The human run rests on the user's word |
+| A2 | Yes | `4 passed, 1 xfailed` | Yes |
+| A3 | Yes | `3 passed, 2 xfailed` | Yes |
+| A4 | Yes | `2 passed, 2 xfailed` | Yes |
+| A5 | Yes, then 15 repeats | `4 passed` each time, no flake | Yes |
+| A6 | Yes | `7 passed, 3 xfailed` | Yes |
+| A7 | Yes | `2 passed` | Yes, but see below |
+| A8 | Yes | Four partials before end of speech, `1 passed` | Yes |
+| A9 | Yes | `audio/mpeg`, first audio 0.39 s, rms 6700, `1 passed` | Yes |
+| A10 | Yes | `2 passed`. No tool: **2.25 s** `low`, **1.94 s** `none` (11 turns each). With the 3 s tool: 6.08 s and 5.63 s (2 turns each) | Yes, within noise (report: 2.27, 2.06, 6.42, 5.63) |
+| A11 | Yes | `1 passed, 1 xfailed` | Yes |
 
-**Spec mismatches found in the diff:**
-**Criteria that would pass even if the rule were broken:**
-**Must fix before merge:**
+**Standing checks:** format, lint and types clean; unit tests `36 passed, 6 deselected, 9 xfailed in 57.53s`.
+
+**Beyond the criteria**, each run against the committed code and correct: `heard` stays false when speech fails before, during or without audio; five tool crashes in a row speak the technical line five times and the session stays open; an exception's text does not reach the logs (with a positive control); history holds no duplicates after a cut-off reply or the call limit; the run limit in mid-tool leaves valid history, and in mid-write leaves one row; the request body carries both parameters. The CDN integrity hash matches the file, and the plan was not edited after approval.
+
+**Spec mismatches found in the diff:** one, already disclosed in the report. Spec 6.1 says 8 s per model request, but the client's limit is a read timeout, so a dripping response is cut by the 20 s run limit instead. The caller still hears the technical line.
+
+**Criteria that would pass even if the rule were broken.** 26 one-line mutations, 19 caught. The 7 that survived:
+- **A5: `speak` no longer resets `heard`.** The tests never make a second offer. With this mutation, a second offer cut off before its first audio counts as heard, which spec 3.2 rule 3 forbids. The committed code is right, and nothing protects it.
+- **A7: `reasoning` dropped, and `require_parameters` dropped** (two mutations). Offline tests pass with either one gone. Live A7 passes with both gone, because it asserts only the tool call. So A7's pass alone does not prove the criterion; the request body above does show both are sent.
+- **Guard no longer rewrites the stored message** (spec 6.1). The history then holds the built-in "Model call limits exceeded" text as well as the spoken line.
+- **Call limit 6 raised to 15, and request timeout 8 s raised to 9 s** (two mutations). The exact values are not pinned. Raising the call limit to 1000 is caught.
+- **Guard approves text beside a tool call.** No effect found by reading: a later message is the one spoken.
+
+**Not verified:** how fast a talked-over reply stops. The smoke test's 2.59 s is not usable, because its clock started before the caller's speech was generated, and the corrected measurement was not run. The report's 0.88-0.91 s is unchecked. Also echo in the demo room, and the page in a browser.
+
+**Also noted:** `livekit-server --dev --bind 127.0.0.1` still listens on all interfaces on 7881. This answers the report's open question: `--bind` is not a fix.
+
+**Must fix before merge:** nothing.
+
+**Fix before `book` exists (iteration 2):** a failing-when-broken test for the second-offer case in A5. Cheap to add at the same time: assert `reasoning` and `provider` in the request body against the loopback server, and assert the stored history after the call limit.
