@@ -240,7 +240,7 @@ Design notes, checked against the Langfuse docs:
 | 8 | Fell on a city sidewalk six days ago, Mon 10:00 | Urgent: connect to a free plaintiff-side injury lawyer now (Bianca Gill or Jacob Ahmed) or book one today. Not Farah Morgan (Nov 9) | 1 |
 | 9 | Just arrested, Mon 10:00 | Urgent: connect to a free criminal lawyer (three are free), otherwise the receptionist | 1 |
 | 10 | Fired without cause, wants to sue | Employee-side only | 2 |
-| 11 | Employer facing a dismissal claim | Employer-side only | 2 |
+| 11 | Employer facing a dismissal claim | Employer-side only. v1: a new company is handed over (spec 5) | 2 |
 | 12 | Marcus Oyelaran, fired again by a new employer | Past client: conflict check, then William Cohen preferred | 3 |
 | 13 | Buying a condo | A real estate lawyer, not Emily Malik | 2 |
 | 14 | New tenant dispute, Mon 10:00 | Book: no tenancy lawyer is free. Tenant-side, not Charlotte Ho (not accepting) | 2 |
