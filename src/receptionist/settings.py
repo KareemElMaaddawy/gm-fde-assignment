@@ -5,6 +5,8 @@ from typing import Literal
 from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+AGENT_NAME = "receptionist"
+
 Effort = Literal["none", "low"]
 
 

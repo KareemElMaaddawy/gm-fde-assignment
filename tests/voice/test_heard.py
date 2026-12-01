@@ -8,7 +8,7 @@ from langgraph.checkpoint.memory import InMemorySaver
 
 from receptionist.agent.stub import StubStore, build_middleware, build_stub_agent
 from tests.agent.fakes import ScriptedModel
-from tests.voice.fakes import Call, call
+from tests.voice.fakes import Call, Speaker, call
 
 OFFER = "I can offer you tomorrow at ten."
 
@@ -19,8 +19,12 @@ class HeardProbe(AgentMiddleware[Any, Any, Any]):
     def __init__(self) -> None:
         super().__init__()
         self.seen: list[tuple[str | None, bool]] = []
+        # Replies that had begun to play when each run started.
+        self.played: list[int] = []
+        self.speaker: Speaker | None = None
 
     async def abefore_agent(self, state: Any, runtime: Any) -> None:
+        self.played.append(len(self.speaker.first_frame_at) if self.speaker else 0)
         self.seen.append((runtime.context.spoken, runtime.context.heard))
 
 
@@ -62,6 +66,7 @@ async def test_interrupted_mid_reply_is_not_heard() -> None:
 async def test_cut_off_before_first_audio_is_not_heard() -> None:
     probe = HeardProbe()
     async with call(offering_agent(probe), reply_seconds=0.5) as c:
+        probe.speaker = c.speaker
         c.tts.ready.clear()
         await c.say("I need help")
         await c.until(c.tts.requested.is_set)
@@ -73,7 +78,8 @@ async def test_cut_off_before_first_audio_is_not_heard() -> None:
         c.tts.ready.set()
         await c.until(lambda: len(probe.seen) >= 2)
         assert probe.seen[1] == (OFFER, False)
-        assert not c.speaker.first_frame_at
+        # Read as the run started: afterwards its own reply begins to play.
+        assert probe.played[1] == 0
 
 
 async def test_cough_then_resumed_is_heard() -> None:

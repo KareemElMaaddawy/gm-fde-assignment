@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Call Lakeshore Davies</title>
+<script src="https://cdn.jsdelivr.net/npm/livekit-client@2.25.0/dist/livekit-client.umd.js"
+        integrity="sha384-eouj+XYEvNyK57uIXG6Mm8ezzAFObb0/f4uMNWsZdQT2cghns/Mvq7QWCnzv6T/B" crossorigin="anonymous"></script>
+<style>
+  body { font: 18px/1.5 system-ui, sans-serif; display: grid; place-items: center;
+         min-height: 100vh; margin: 0; background: #f4f4f1; color: #222; }
+  main { text-align: center; }
+  #state { font-size: 2.2rem; margin: 1.5rem 0; }
+  [data-state="listening"] { color: #1a7f4b; }
+  [data-state="thinking"] { color: #a86b00; }
+  [data-state="speaking"] { color: #1f5fbf; }
+  button { font: inherit; padding: .6rem 1.6rem; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Lakeshore Davies LLP</h1>
+  <p id="state" role="status">Not connected</p>
+  <button id="call">Connect</button>
+</main>
+<script>
+const { Room, RoomEvent, Track } = LivekitClient;
+const label = document.getElementById("state");
+const button = document.getElementById("call");
+let room = null;
+
+function show(text, state = "") {
+  label.textContent = text;
+  label.dataset.state = state;
+}
+
+function showAgent(participant) {
+  const state = participant.attributes["lk.agent.state"];
+  if (state) show(state[0].toUpperCase() + state.slice(1), state);
+}
+
+async function connect() {
+  const { url, token } = await (await fetch("/token")).json();
+  room = new Room({ audioCaptureDefaults: { echoCancellation: true, noiseSuppression: true } });
+  room
+    .on(RoomEvent.ParticipantAttributesChanged, (_, p) => showAgent(p))
+    .on(RoomEvent.ParticipantConnected, showAgent)
+    .on(RoomEvent.TrackSubscribed, (track) => {
+      if (track.kind === Track.Kind.Audio) document.body.append(track.attach());
+    })
+    .on(RoomEvent.TrackUnsubscribed, (track) => track.detach().forEach((el) => el.remove()))
+    .on(RoomEvent.Disconnected, () => { room = null; show("Not connected"); button.textContent = "Connect"; });
+  await room.connect(url, token);
+  await room.startAudio();
+  await room.localParticipant.setMicrophoneEnabled(true);
+  room.remoteParticipants.forEach(showAgent);
+  button.textContent = "Hang up";
+}
+
+button.onclick = async () => {
+  if (room) return room.disconnect();
+  button.disabled = true;
+  show("Connecting");
+  try {
+    await connect();
+  } catch (error) {
+    show("Could not connect: " + error.message);
+    room?.disconnect();
+  }
+  button.disabled = false;
+};
+</script>
+</body>
+</html>

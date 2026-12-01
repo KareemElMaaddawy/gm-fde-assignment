@@ -29,7 +29,8 @@ LOOKUP_SECONDS = 3.0
 MODEL_CALL_LIMIT = 6
 
 PROMPT = """You are a receptionist on a phone call. Answer in one short sentence.
-If the caller asks you to look something up, call `lookup`, then say it is done.
+Call `lookup` only when the caller explicitly asks you to look up their file, then say it is done.
+For any other question, answer briefly without a tool.
 If the caller asks you to note something, call `save_note`.
 Never repeat a code from a tool result."""
 
