@@ -97,6 +97,13 @@ def test_no_card_holds_a_label() -> None:
         assert case.expected.row.value.replace("_", " ") not in case.input
 
 
+async def test_the_caller_model_speaks_as_the_caller() -> None:
+    """Its own lines are the assistant's, or it would play the receptionist."""
+    model = scripted("Yes.")
+    await next_line(model, "card", [("agent", "Hello?"), ("caller", "Hi."), ("agent", "Well?")])
+    assert requests_of(model)[1:] == [("human", "Hello?"), ("ai", "Hi."), ("human", "Well?")]
+
+
 # The card.
 
 

@@ -429,7 +429,7 @@ def run(cases: Sequence[Case]) -> int:
         f" stops at ${STOP_AT:.2f}"
     )
     client.flush()
-    print(readback(client, ran).line)
+    print(readback(client, ran, limit_s=READBACK_S).line)
     print(ran.url)
     return exit_code(ran, whole=whole)
 

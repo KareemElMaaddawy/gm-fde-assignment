@@ -5,10 +5,13 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from langchain_core.messages import AIMessage
 
+from evals import caller as callers
 from evals import run as runner
 from evals.cases import CASES, Case
 from evals.judge import Verdict
+from evals.play import Meter
 from evals.run import (
     DATASET,
     GATE,
@@ -141,6 +144,54 @@ def test_the_reason_of_every_call_is_printed_and_nothing_that_was_said(
     assert len(lines) == 20
     assert all("reason=unsure" in line for line in lines)
     assert "Hello." not in shown
+
+
+def test_the_command_stops_at_the_budget(
+    offline: FakeLangfuse, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Through the models the command builds: each of the three must be metered."""
+    usage: Any = {"input_tokens": 0, "output_tokens": 300_000, "total_tokens": 300_000}
+    real = runner.build_model
+
+    def dear(settings: Settings) -> Any:
+        model: Any = real(settings)
+        model.script = [
+            m.model_copy(update={"usage_metadata": usage})
+            if isinstance(m, AIMessage)
+            else AIMessage(m, usage_metadata=usage)
+            for m in model.script
+        ]
+        return model
+
+    monkeypatch.setattr(runner, "build_model", dear)
+    monkeypatch.setattr(runner, "AT_ONCE", 1)
+    assert main([]) == 1
+    shown = capsys.readouterr().out
+    # The caller and the agent cost $0.30 each, so only the first call is played.
+    assert "cost: $0.6000" in shown
+    assert shown.count("not scored (the call stopped: OverBudget)") == 19
+    assert "gate.pass: False" in shown
+
+
+def test_every_model_the_command_builds_is_metered(
+    offline: FakeLangfuse, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The judge too."""
+    built: list[Any] = []
+    real = runner.build_model
+    monkeypatch.setattr(runner, "build_model", lambda s: built.append(real(s)) or built[-1])
+    main(["--calls", "16"])
+    meters = [model.callbacks for model in built]
+    assert len(built) == 3
+    assert all(isinstance(found[0], Meter) for found in meters)
+    assert meters[0] == meters[1] == meters[2]
+
+
+def test_the_command_traces_the_agent_and_not_the_caller(offline: FakeLangfuse) -> None:
+    main(["--calls", "16"])
+    text = "\n".join(str(span.attributes) for span in offline.spans)
+    assert "You are the AI receptionist for Lakeshore Davies" in text
+    assert callers.PROMPT.splitlines()[0] not in text
 
 
 def test_transcripts_are_kept_only_where_asked(
