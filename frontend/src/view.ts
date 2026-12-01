@@ -10,6 +10,7 @@ export type Line = {
   latency: number | null;
 };
 export type Step = { id: number; title: string; details: string[] };
+export type Trail = { current: string | null; visited: string[] };
 export type Headline = { title: string; detail: string };
 type Labels = Record<string, string>;
 type Data = Record<string, unknown>;
@@ -85,6 +86,19 @@ const MATCHES: Labels = {
   name_unclear: "name not clear",
 };
 
+// In the order they are shown.
+const STAGES: Labels = {
+  greeting: "Greeting",
+  identify_caller: "Caller",
+  identify_matter: "Matter",
+  emergency_resources: "Emergency",
+  conflict_check: "Conflict check",
+  refer_out: "Refer out",
+  route: "Lawyer and time",
+  wrap_up: "Wrap up",
+  end: "Goodbye",
+};
+
 const FAILURES: Labels = {
   NotAllowedError:
     "The microphone is blocked. Allow it for this page in the browser, then call again.",
@@ -127,8 +141,22 @@ export function transcript(call: CallRecord): Line[] {
 
 export function steps(call: CallRecord): Step[] {
   return call.events
-    .filter(({ kind }) => !["said", "spoken", "played"].includes(kind))
+    .filter(({ kind }) => !["said", "spoken", "played", "stage"].includes(kind))
     .map((event) => ({ id: event.id, ...step(event, call) }));
+}
+
+export const stages = (): string[] => Object.keys(STAGES);
+export const stageLabel = (stage: string): string => label(STAGES, stage);
+
+/** Where the call is, and every stage it has been in, in the order it first got there. */
+export function stageTrail(call: CallRecord): Trail {
+  const moves = call.events
+    .filter(({ kind }) => kind === "stage")
+    .map(({ data }) => object(data))
+    .filter(({ to }) => text(to));
+  // In text nothing records the greeting, but the first move leaves it.
+  const passed = moves.flatMap(({ from, to }) => [text(from), text(to)]).filter(Boolean);
+  return { current: passed.at(-1) ?? null, visited: [...new Set(passed)] };
 }
 
 function step({ kind, data }: CallEvent, call: CallRecord): Omit<Step, "id"> {

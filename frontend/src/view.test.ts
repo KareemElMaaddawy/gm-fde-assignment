@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { CallRecord } from "./api";
 import recorded from "./recorded.json";
-import { answered, failureText, firstOnly, headline, rowLabel, stateLabel, steps, transcript } from "./view";
+import { answered, failureText, firstOnly, headline, rowLabel, stageLabel, stages, stageTrail, stateLabel, steps, transcript } from "./view";
 
 // Recorded from the real agent with a scripted model, on an invented firm.
 const calls = recorded as unknown as Record<
@@ -249,5 +249,49 @@ describe("firstOnly", () => {
     close();
     report("ConnectionError");
     expect(seen).toEqual([]);
+  });
+});
+
+describe("stages", () => {
+  const moves = (...path: [string | null, string][]) =>
+    withEvents(...path.map(([from, to]): [string, unknown] => ["stage", { from, to }]));
+
+  test("the last move is where the call is", () => {
+    const call = moves([null, "greeting"], ["greeting", "identify_caller"]);
+    expect(stageTrail(call)).toEqual({
+      current: "identify_caller",
+      visited: ["greeting", "identify_caller"],
+    });
+  });
+
+  test("the greeting counts as visited in text, where only the move out of it is recorded", () => {
+    expect(stageTrail(moves(["greeting", "identify_caller"])).visited).toContain("greeting");
+  });
+
+  test("a stage the call came back to is current, and listed once", () => {
+    const call = moves(["route", "conflict_check"], ["conflict_check", "route"]);
+    expect(stageTrail(call)).toEqual({ current: "route", visited: ["route", "conflict_check"] });
+  });
+
+  test("a call without moves has no stage", () => {
+    expect(stageTrail(calls.progress)).toEqual({ current: null, visited: [] });
+  });
+
+  test("a move with nothing usable in it does not crash and moves nothing", () => {
+    for (const data of [{}, null, { to: 3 }, { from: "route" }]) {
+      expect(stageTrail(withEvents(["stage", data])).current).toBeNull();
+    }
+  });
+
+  test("moves clutter neither the decision nor the transcript", () => {
+    const call = moves([null, "greeting"], ["greeting", "identify_caller"]);
+    expect(steps(call)).toEqual([]);
+    expect(transcript(call)).toEqual([]);
+  });
+
+  test("there are nine, each with a label, and an unknown one is shown as it is", () => {
+    expect(stages()).toHaveLength(9);
+    for (const stage of stages()) expect(stageLabel(stage)).not.toBe(stage);
+    expect(stageLabel("lobby")).toBe("lobby");
   });
 });

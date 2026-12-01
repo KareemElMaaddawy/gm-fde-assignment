@@ -6,6 +6,7 @@ import {
   useLocalParticipant,
   useVoiceAssistant,
 } from "@livekit/components-react";
+import { DisconnectReason } from "livekit-client";
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import type { Ticket } from "./api";
 import { answered, firstOnly, stateLabel } from "./view";
@@ -30,10 +31,15 @@ export function Call({ ticket, onHangUp, onFailure }: Props) {
   const onConnected = useCallback(() => {
     connected.current = true;
   }, []);
-  const onDisconnected = useCallback(() => {
-    // A failed connection is reported by `onError`, with its cause.
-    if (connected.current) report({ name: "LostError", message: "" });
-  }, [report]);
+  const onDisconnected = useCallback(
+    (reason?: DisconnectReason) => {
+      // The agent deletes the room to hang up.
+      if (reason === DisconnectReason.ROOM_DELETED) onHangUp();
+      // A failed connection is reported by `onError`, with its cause.
+      else if (connected.current) report({ name: "LostError", message: "" });
+    },
+    [onHangUp, report],
+  );
 
   return (
     <LiveKitRoom

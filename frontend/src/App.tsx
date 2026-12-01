@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { type CallRecord, type CallRow, fetchCall, fetchCalls, fetchTicket, type Ticket } from "./api";
 import { Call, type Failure } from "./Call";
 import { Decision, Transcript } from "./Record";
+import { Stages } from "./Stages";
 import { failureText, rowLabel } from "./view";
 
 const POLL_MS = 1000;
@@ -131,6 +132,7 @@ export function App() {
             </button>
           </div>
         )}
+        {shown && <Stages call={shown} />}
         {shown && <Transcript call={shown} />}
       </section>
 
