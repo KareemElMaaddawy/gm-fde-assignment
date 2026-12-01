@@ -185,7 +185,7 @@ clear                             .           12            .
 **Evals:** none before -> `right_outcome_rate` 0.95, `gate.pass` true, `over_escalation_rate` 0, **tier-0 count 0**, one run.
 
 **Next agent needs to know:**
-- **For the user to decide:** I12: drop "estate of" when comparing with a client's own matters, or leave 6 as a known miss? It is a rule change, so it was not touched.
+- **I12 stays open** (decided by the user, 2026-12-01). It is in `docs/improvements.md` already. Call 6 is a known miss, so one more miss on any other call fails the bar.
 - **Live cost: $0.0713** of the $3: A8 $0.0010, A9 $0.0703. $2.93 is unused.
 - Exit code 0 means gate **and** 19 of 20. A partial run (`--calls 16,25`) always exits 1 and reports no gate.
 - Langfuse drops crashed calls and raised evaluators: read the gate from the command, not from the page. `tests/evals/fakes.py` is a Langfuse server in memory.
