@@ -89,7 +89,7 @@ Without `data/raw` the 39 tests in `tests/realdata/` skip, and A4 and A9 then re
 
 **One-line mutations**, as the iteration 0 verifier did: 53 ran, 44 caught, 9 survived, and 1 more did not apply. Two survivors were redundant code, now removed. Seven were gaps in the tests, all closed and rerun as caught. The other 44 were not rerun after that. The list was mine, so it proves less than a verifier's would.
 
-**Changed:** `domain/` model, names, identity, conflict, matters, availability, matching, decide · `data/` schema, classify, load, repositories · `ingest.py` · `settings.py` (`RuleSettings`) · `tests/` domain, data, realdata, `test_layers.py`, `test_settings.py` · `docs/improvements.md` (I12, I13). No dependency and no model, prompt or threshold changed.
+**Changed:** `domain/` model, names, identity, conflict, matters, availability, matching, decide · `data/` schema, classify, load, repositories · `ingest.py` · `settings.py` (`RuleSettings`) · `tests/` domain, data, realdata, `test_layers.py`, `test_settings.py` · `docs/improvements.md` (I12, I13, I14). No dependency and no model, prompt or threshold changed.
 
 **Deviations from plan or spec:**
 - `book` returns `BookResult(status, slot)` instead of a bare `BOOKED | TAKEN`. A repeat that asks for another slot must report the first one, or the agent could announce a booking this call does not have.
@@ -118,11 +118,11 @@ Without `data/raw` the 39 tests in `tests/realdata/` skip, and A4 and A9 then re
 - A9 assumes the model extracted every fact correctly.
 - mypy covers `src` only, as configured.
 
-**Found but not fixed.** None of these is a number in this plan, so none is BLOCKED. Three numbers in other documents do not reproduce:
-- **Spec 5: "settles 92 of the 95 clients".** 92 compares raw spellings. Ignoring suffixes, as the rule requires, gives **91**: one client has "X Inc." and "X Limited" with two lawyers. Area settles that client, so A5 still finds all 365.
-- **Spec 9: "16 of 183" held with near matching.** It is **17**. The 17th is close only when the words are sorted, which this plan added.
+**Found but not fixed.** None of these is a number in this plan, so none is BLOCKED. Three numbers in other documents did not reproduce. **Corrected with the user's agreement, after this report:** spec 5, spec 9, I9, and backlog Q11, which repeats the 16.
+- **Spec 5: "settles 92 of the 95 clients".** 92 compares raw spellings. Ignoring suffixes, as the rule requires, gives **91**: one client has "X Inc." and "X Limited" with two lawyers. Area settles that client and the topic the other three, so A5 still finds all 365.
+- **Spec 9: "16 of 183" held with near matching.** It is **17**. The 17th is close only when the words are sorted: without sorting, 16.
 - **Improvements I9: 18 of 365.** It is **14** with these topics. A finer topic list is the likely reason. Not confirmed.
-- **"City of X" without a suffix is exempt even if it is not a public body** (a shop called "City of Lights"). The plan asks for this, and it fails open. No client name is exempt today.
+- **"City of X" without a suffix is exempt even if it is not a public body** (a shop called "City of Lights"). The plan asks for this, and it fails open. No client name is exempt today. **Accepted by the user as an edge case, recorded as I14.**
 - I12 and I13 in [improvements.md](../improvements.md).
 
 **Evals:** not applicable before iteration 3

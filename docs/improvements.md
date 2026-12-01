@@ -15,12 +15,13 @@ Known limits and ideas found while planning and building. **Not part of v1: neve
 | I7 | Someone who names one of the 7 insurers as the other side goes to the receptionist, even if their claim is really against the driver | Ask the firm whether an instructing insurer counts as a client |
 | I8 | An existing client who names only part of a company on their own matter gets the normal check, so may be held | Ask which company they mean |
 | I13 | A verified company is checked by its own name only. Its contact person is not compared with adverse parties. Today none has the same name as one, and one is close | Ask the firm whether the contact counts |
+| I14 | **Can miss a conflict (tier 0).** As the other side, "City of X", "Town of X" and similar names without a legal suffix are never held, even if X is a private business. Accepted as an edge case: no client has such a name today | Keep a list of real public bodies |
 
 ## Routing
 
 | # | Today | Could be improved by |
 |---|---|---|
-| I9 | 18 of 365 open matters cannot be told apart by area and topic if the caller names nobody. Hand over | One more question, without listing matters |
+| I9 | 14 of 365 open matters cannot be told apart by area and topic if the caller names nobody. Hand over | One more question, without listing matters |
 | I10 | Product liability has no topic (4 matters), so it does not count in ranking | Add the topic |
 | I11 | Holidays are not known, so "next business day" is any weekday | A holiday calendar |
 | I12 | "Wei Chen" does not match a matter's "Estate of Wei Chen", so a client who leaves out "estate of" counts as having a new problem | Drop "estate of" when comparing with a client's own matters |

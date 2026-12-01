@@ -108,7 +108,7 @@ Two failed tries by someone who says they are a client: hand over.
 - *Never a conflict as an opponent:* the Crown, cities, towns and other public bodies.
 - The tool returns only `clear` or `held`.
 
-**Which matter.** For a verified client, match the other party they named against their own open matters. That settles 92 of the 95 clients who have several lawyers, and adding the topic settles the rest. If they name nobody, match by area, then topic. Still unclear: hand over. No match on their file: it is a new problem, so use the new-caller row. Never list matters.
+**Which matter.** For a verified client, match the other party they named against their own open matters. That settles 91 of the 95 clients who have several lawyers. Adding the area settles one more, and the topic the other three. If they name nobody, match by area, then topic. Still unclear: hand over. No match on their file: it is a new problem, so use the new-caller row. Never list matters.
 
 **Find a lawyer.** Active, right area, right side, taking new clients (unless it is the client's own lawyer). Rank by matters with the same topic in the last 24 months, then earliest availability. A lawyer the caller asks for by name goes first **if** they pass the same filters: connect if free, else their next slot if by the end of the next business day, else row 7. Old files outside a lawyer's current practice areas never count.
 
@@ -230,7 +230,7 @@ Scripted calls, numbered as in discovery section 10, run by text through the sam
 
 - Conflict test fails on any missed exact or one-letter error; worse mishearings are only reported.
 - **The name threshold stays at 0.80** and is revisited only after the eval and scale check results. Do not tune it while building. Known limit: it compares spelling, not sound, so "Kovalchik" for Kowalczyk is missed. Report it if it shows up.
-- A verified client is held only on the same name (4 of 49 companies today, no individuals). With near matching it was 16 of 183.
+- A verified client is held only on the same name (4 of 49 companies today, no individuals). With near matching it was 17 of 183.
 - An interruption during a write does not undo it. "Wait, no" after a booking is made goes to the receptionist.
 - A connected lawyer is not marked busy.
 - Deployment is out of scope in the brief, so no Supabase. Moving to Postgres stays a later change.

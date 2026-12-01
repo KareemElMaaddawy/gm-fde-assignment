@@ -502,7 +502,7 @@ Voice comes first *and* last: iteration 0 removes the integration risk, iteratio
 | # | Question | Default |
 |---|---|---|
 | **Q9** | When a name is misheard badly (two letters wrong), must the automated test demand that **every** conflict is caught? Catching the last 1-2% means holding 1 in 6 innocent callers (6.2 table), and it still is not 100% | **No.** Fail the build on any miss for exact or one-letter errors. Report two-letter errors. Spell-back catches most before they reach the matcher |
-| **Q11** | A caller has proved who they are (date of birth, or contact and phone) but their name is merely **similar** to some adverse party's. Still hold them? A similar name usually means "we may have misheard", and here we know exactly who it is | **Yes, hold** (D2 as decided): 16 of 183 clients would reach the receptionist every time they call. Recommended instead: for a matched client, only the **same** name holds, leaving 4. Callers who are not matched, and everyone's opponents, stay as they are |
+| **Q11** | A caller has proved who they are (date of birth, or contact and phone) but their name is merely **similar** to some adverse party's. Still hold them? A similar name usually means "we may have misheard", and here we know exactly who it is | **Yes, hold** (D2 as decided): 17 of 183 clients would reach the receptionist every time they call. Recommended instead: for a matched client, only the **same** name holds, leaving 4. Callers who are not matched, and everyone's opponents, stay as they are |
 
 ## 14. Verified and unverified
 
