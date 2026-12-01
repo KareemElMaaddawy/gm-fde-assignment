@@ -1,0 +1,155 @@
+"""The words the rules are written in. No I/O, and nothing from the rest of the project."""
+
+from dataclasses import dataclass
+from enum import StrEnum
+
+type Words = tuple[str, ...]
+
+
+class Area(StrEnum):
+    """Practice areas, spelled as in the source files."""
+
+    EMPLOYMENT = "Employment law"
+    FAMILY = "Family law"
+    PERSONAL_INJURY = "Personal injury"
+    REAL_ESTATE = "Real estate"
+    LANDLORD_TENANT = "Landlord and tenant"
+    COMMERCIAL = "Commercial litigation"
+    CORPORATE = "Corporate"
+    CRIMINAL = "Criminal defence"
+    WILLS = "Wills and estates"
+
+
+class Side(StrEnum):
+    """Which side a lawyer acts for. Not to be confused with `PartyRole`."""
+
+    EMPLOYEE = "employee"
+    EMPLOYER = "employer"
+    TENANT = "tenant"
+    LANDLORD = "landlord"
+    PLAINTIFF = "plaintiff"
+    INSURER = "insurer"
+
+
+SIDES: dict[Area, frozenset[Side]] = {
+    Area.EMPLOYMENT: frozenset({Side.EMPLOYEE, Side.EMPLOYER}),
+    Area.LANDLORD_TENANT: frozenset({Side.TENANT, Side.LANDLORD}),
+    Area.PERSONAL_INJURY: frozenset({Side.PLAINTIFF, Side.INSURER}),
+}
+
+
+class Topic(StrEnum):
+    # Personal injury
+    MUNICIPAL_FALL = "municipal_fall"
+    OCCUPIER_FALL = "occupier_fall"
+    MOTOR_VEHICLE = "motor_vehicle"
+    DOG_BITE = "dog_bite"
+    PEDESTRIAN = "pedestrian"
+    # Employment
+    DISMISSAL = "dismissal"
+    CONSTRUCTIVE_DISMISSAL = "constructive_dismissal"
+    SEVERANCE_REVIEW = "severance_review"
+    UNPAID_COMMISSIONS = "unpaid_commissions"
+    OVERTIME = "overtime"
+    REPRISAL = "reprisal"
+    ACCOMMODATION = "accommodation"
+    HARASSMENT_INVESTIGATION = "harassment_investigation"
+    NON_SOLICITATION = "non_solicitation"
+    EMPLOYMENT_AGREEMENTS = "employment_agreements"
+    MASS_TERMINATION = "mass_termination"
+    # Family
+    DIVORCE = "divorce"
+    PARENTING = "parenting"
+    SEPARATION_AGREEMENT = "separation_agreement"
+    CHILD_SUPPORT = "child_support"
+    SPOUSAL_SUPPORT = "spousal_support"
+    RELOCATION = "relocation"
+    COHABITATION = "cohabitation"
+    # Landlord and tenant
+    RENT_ARREARS = "rent_arrears"
+    OWN_USE_EVICTION = "own_use_eviction"
+    INTERFERENCE = "interference"
+    RENT_INCREASE = "rent_increase"
+    REPAIRS = "repairs"
+    TENANT_HARASSMENT = "tenant_harassment"
+    # Real estate
+    HOME_PURCHASE = "home_purchase"
+    CONDO_SALE = "condo_sale"
+    REFINANCE = "refinance"
+    PRE_CONSTRUCTION = "pre_construction"
+    COMMERCIAL_PURCHASE = "commercial_purchase"
+    LEASE_REVIEW = "lease_review"
+    # Commercial litigation
+    UNPAID_INVOICES = "unpaid_invoices"
+    SUPPLY_AGREEMENT = "supply_agreement"
+    LEASE_DISPUTE = "lease_dispute"
+    CONSTRUCTION_LIEN = "construction_lien"
+    DEBT_ENFORCEMENT = "debt_enforcement"
+    CONFIDENTIAL_INFORMATION = "confidential_information"
+    SHAREHOLDER_DISPUTE = "shareholder_dispute"
+    # Corporate
+    ASSET_PURCHASE = "asset_purchase"
+    SHARE_PURCHASE = "share_purchase"
+    CORPORATE_MAINTENANCE = "corporate_maintenance"
+    COMMERCIAL_CONTRACTS = "commercial_contracts"
+    INCORPORATION = "incorporation"
+    REORGANIZATION = "reorganization"
+    FINANCING = "financing"
+    # Criminal defence
+    IMPAIRED_DRIVING = "impaired_driving"
+    DANGEROUS_DRIVING = "dangerous_driving"
+    DOMESTIC_ASSAULT = "domestic_assault"
+    FRAUD = "fraud"
+    DRUGS = "drugs"
+    SEXUAL_ASSAULT = "sexual_assault"
+    THEFT = "theft"
+    # Wills and estates
+    WILL_DRAFTING = "will_drafting"
+    PROBATE = "probate"
+    INTESTACY = "intestacy"
+    ESTATE_ADMINISTRATION = "estate_administration"
+    DEPENDANT_SUPPORT = "dependant_support"
+    WILL_CHALLENGE = "will_challenge"
+    GUARDIANSHIP = "guardianship"
+    # No match. Never counts in ranking
+    OTHER = "other"
+
+
+class PartyRole(StrEnum):
+    """What someone is on a matter. Not to be confused with `Side`."""
+
+    CLIENT = "client"
+    ADVERSE = "adverse"
+    OTHER = "other"
+
+
+class PartyKind(StrEnum):
+    PERSON = "person"
+    COMPANY = "company"
+    PUBLIC_BODY = "public_body"
+
+
+@dataclass(frozen=True, slots=True)
+class Limits:
+    """Name thresholds, spec 5. Settings may set them; nothing else may."""
+
+    person: float = 0.80
+    company_word: float = 0.66
+    company_joined: float = 0.92
+    partial_word: float = 0.80
+    # A company word this short may be one edit off, whatever its similarity.
+    short_word: int = 2
+
+
+@dataclass(frozen=True, slots=True)
+class PersonName:
+    first: str
+    last: str
+
+
+@dataclass(frozen=True, slots=True)
+class StoredName:
+    """A name from the files, normalized once. Build it with `names.stored`."""
+
+    words: Words
+    kind: PartyKind

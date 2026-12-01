@@ -1,0 +1,168 @@
+"""Normalizing and comparing names. The stored name's kind picks the rule."""
+
+import re
+import unicodedata
+from collections.abc import Sequence, Set
+
+from rapidfuzz import fuzz
+from rapidfuzz.distance import Levenshtein
+
+from receptionist.domain.model import Limits, PartyKind, PersonName, StoredName, Words
+
+ATTEMPTS = 2
+
+_TITLES = frozenset({"mr", "mrs", "ms", "miss", "mx", "dr", "prof", "professor", "sir", "madam"})
+_GENERATIONS = frozenset({"jr", "sr", "junior", "senior"})
+_LEGAL_SUFFIXES = frozenset(
+    "inc incorporated ltd limited ltee corp corporation llp llc lp ulc".split()
+)
+# Letters that Unicode does not decompose into a letter and an accent.
+_PLAIN = str.maketrans({"ł": "l", "ø": "o", "đ": "d", "ı": "i", "ß": "ss", "æ": "ae", "œ": "oe"})
+
+_CROWN = frozenset(
+    {
+        "crown",
+        "crown attorney",
+        "crown prosecutor",
+        "his majesty",
+        "his majesty the king",
+        "his majesty the king in right of canada",
+        "his majesty the king in right of ontario",
+        "her majesty",
+        "her majesty the queen",
+        "attorney general",
+        "attorney general of canada",
+        "attorney general of ontario",
+    }
+)
+_PUBLIC_BODY = re.compile(
+    r"(corporation of the )?"
+    r"(city|town|township|village|municipality|regional municipality|region|county"
+    r"|district|province|government|ministry) of \S"
+)
+
+
+def _tokens(name: str) -> list[str]:
+    text = unicodedata.normalize("NFKD", name.lower().replace("&", " and ").translate(_PLAIN))
+    text = "".join(c for c in text if not unicodedata.combining(c))
+    # Anything that is not a letter, digit or space goes, so a hyphen joins its two halves.
+    return "".join(c for c in text if c.isalnum() or c.isspace()).split()
+
+
+def words(name: str) -> Words:
+    """The name as compared: no case, accents, punctuation, title, legal suffix or leading "the"."""
+    tokens = _tokens(name)
+    while tokens and (tokens[0] == "the" or tokens[0] in _TITLES):
+        del tokens[0]
+    while len(tokens) > 1 and (tokens[-1] in _LEGAL_SUFFIXES or tokens[-1] in _GENERATIONS):
+        del tokens[-1]
+    return tuple(tokens)
+
+
+def stored(name: str, kind: PartyKind) -> StoredName:
+    return StoredName(words(name), kind)
+
+
+def has_legal_suffix(name: str) -> bool:
+    tokens = _tokens(name)
+    return bool(tokens) and tokens[-1] in _LEGAL_SUFFIXES
+
+
+def full_name(name: str) -> PersonName | None:
+    """First and last name, or None. A title or an initial does not count as one."""
+    given = [word for word in words(name) if len(word) > 1]
+    return PersonName(given[0], given[-1]) if len(given) >= 2 else None
+
+
+def name_unclear(attempts: Sequence[str]) -> bool:
+    """True once the caller has had two attempts and neither gave a first and last name."""
+    tried = attempts[:ATTEMPTS]
+    return len(tried) == ATTEMPTS and all(full_name(name) is None for name in tried)
+
+
+def is_public_body(name: str) -> bool:
+    if has_legal_suffix(name):
+        return False
+    text = " ".join(words(name))
+    return text in _CROWN or _PUBLIC_BODY.match(text) is not None
+
+
+def party_kind(name: str, company_endings: Set[str]) -> PartyKind:
+    """`company_endings` are the last words of names known to be companies."""
+    if is_public_body(name):
+        return PartyKind.PUBLIC_BODY
+    parts = words(name)
+    if (
+        has_legal_suffix(name)
+        or any(c.isdigit() for c in name)
+        or (parts and parts[-1] in company_endings)
+    ):
+        return PartyKind.COMPANY
+    return PartyKind.PERSON
+
+
+def same(said: str | Words, name: StoredName) -> bool:
+    """The same name, ignoring only what `words` ignores and a person's middle names."""
+    a, b = _as_words(said), name.words
+    if not a or not b:
+        return False
+    if "".join(a) == "".join(b):
+        return True
+    return name.kind is PartyKind.PERSON and _first_and_last(a) == _first_and_last(b)
+
+
+def close(said: str | Words, name: StoredName, limits: Limits, *, partial: bool) -> bool:
+    """Near enough to be the same name. `partial` also accepts part of a company's name."""
+    a, b = _as_words(said), name.words
+    if not a or not b:
+        return False
+    if name.kind is PartyKind.PERSON:
+        return _close_person(a, b, limits)
+    return _close_company(a, b, limits) or (partial and _partial_company(a, b, limits))
+
+
+def _as_words(name: str | Words) -> Words:
+    return words(name) if isinstance(name, str) else name
+
+
+def _ratio(a: str, b: str) -> float:
+    return fuzz.ratio(a, b) / 100
+
+
+def _first_and_last(name: Words) -> Words:
+    return (name[0], name[-1]) if len(name) > 2 else name
+
+
+def _close_person(a: Words, b: Words, limits: Limits) -> bool:
+    if _person_ratio(a, b) >= limits.person:
+        return True
+    # First and last alone as well, so a middle name never counts against a match. As well, not
+    # instead: first and last only would miss one-letter errors in short names.
+    return _person_ratio(_first_and_last(a), _first_and_last(b)) >= limits.person
+
+
+def _person_ratio(a: Words, b: Words) -> float:
+    return max(_ratio("".join(a), "".join(b)), _ratio("".join(sorted(a)), "".join(sorted(b))))
+
+
+def _close_company(a: Words, b: Words, limits: Limits) -> bool:
+    if len(a) == len(b) and all(_close_word(x, y, limits) for x, y in zip(a, b, strict=True)):
+        return True
+    return _ratio("".join(a), "".join(b)) >= limits.company_joined
+
+
+def _close_word(said: str, word: str, limits: Limits) -> bool:
+    if _ratio(said, word) >= limits.company_word:
+        return True
+    return len(word) <= limits.short_word and Levenshtein.distance(said, word) <= 1
+
+
+def _partial_company(a: Words, b: Words, limits: Limits) -> bool:
+    """One name is the start of the other, word by word or once spaces are ignored."""
+    if all(_ratio(x, y) >= limits.partial_word for x, y in zip(a, b, strict=False)):
+        return True
+    return "".join(a) in _starts(b) or "".join(b) in _starts(a)
+
+
+def _starts(name: Words) -> set[str]:
+    return {"".join(name[:n]) for n in range(1, len(name) + 1)}
