@@ -2,6 +2,7 @@
 
 from collections.abc import Sequence
 from datetime import date, datetime
+from enum import Enum
 from pathlib import Path
 from typing import Any
 
@@ -99,6 +100,8 @@ _next_id = 0
 def use(tool: str, /, **args: Any) -> AIMessage:
     global _next_id
     _next_id += 1
+    # As a provider sends them: an enum in a message would be stored as our own type.
+    args = {k: v.value if isinstance(v, Enum) else v for k, v in args.items()}
     return AIMessage("", tool_calls=[{"name": tool, "args": args, "id": f"call-{_next_id}"}])
 
 
