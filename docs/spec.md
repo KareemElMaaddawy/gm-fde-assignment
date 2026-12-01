@@ -19,7 +19,7 @@ Connecting and handing over are simulated: they write a record and show on the p
 
 ## 2. Stack
 
-Python 3.13 and `uv` · LangChain `create_agent` on LangGraph · LiveKit Agents with a local `livekit-server --dev` · SQLite · Langfuse Cloud · FastAPI and one static page, which loads `livekit-client@2.25.0` from a CDN.
+Python 3.13 and `uv` · LangChain `create_agent` on LangGraph · LiveKit Agents with a local `livekit-server --dev` · SQLite · Langfuse Cloud · FastAPI, and one page in React and TypeScript, built with Vite, using `livekit-client` and `@livekit/components-react`. FastAPI serves the built page, so a call needs no CDN and no Node.
 
 Two keys cover every model:
 
@@ -55,7 +55,7 @@ browser ─ LiveKit ─ VAD + streaming STT ─► create_agent ─► speech gu
 | Agent instructions | `Agent(instructions="")` | The prompt lives in `create_agent` |
 | Speech hints (`keywords`) | never client or party names | They would leave the building and bias hearing |
 | Echo warm-up | `aec_warmup_duration=None` | The default ignores interruptions and feeds STT silence for the first 3 s the agent speaks, so a caller talking over the greeting is lost. The browser cancels echo. Restore the default if the agent interrupts itself |
-| Silence | re-prompt once, then hand over | Built in iteration 4, when handover exists on voice |
+| Silence | `user_away_timeout=15.0`. The first time, ask "Are you still there?". The second time with nothing said in between, hand over, reason `silence` | Once a call has an outcome, silence does nothing. LiveKit does not restart the timer by itself after the question: call `reset_away_timer()` |
 
 The page shows Listening / Thinking / Speaking. Push-to-talk is the fallback if turn detection misbehaves in the demo room.
 
@@ -75,7 +75,7 @@ Iteration 0 measures end of caller speech to first audio. Target: median **2.5 s
 
 ## 4. Data
 
-Load `data/raw/*.json` into tables: `lawyers`, `clients`, `matters`, `parties`, `schedule_entries`, `bookings`, `events`, `handoffs`, `outcomes`. Transcript, tool results, decisions and reasons are `events` keyed by call id; the page and the evals read those.
+Load `data/raw/*.json` into tables: `lawyers`, `clients`, `matters`, `parties`, `schedule_entries`, `bookings`, `events`, `handoffs`, `outcomes`. Transcript, tool results, decisions and reasons are `events` keyed by call id; the page and the evals read those. On voice, scripted lines spoken outside a run (greeting, silence, technical fault) are logged as `spoken` too, and each reply that ended adds `played`: whether it was heard in full, and its latency. All times in `events` are the frozen clock, so order is by id.
 
 `outcomes` holds one row per call (connect, book, redirect or hand over), unique on the call id. A booking or a handoff is written in the same transaction as its outcome, so neither exists without one. A handoff added later (6.1) leaves the outcome as it was. Connecting and redirecting write only the outcome. Loading the files again refuses to delete outcomes without `--reset`, as for bookings, events and handoffs.
 
@@ -139,7 +139,7 @@ In row 2, a person means a human or the receptionist instead of the agent. Askin
 |---|---|
 | **Agent** | One `create_agent`, one thread per call. Not Deep Agents |
 | **Prompt** | One system prompt (below), with the frozen date and time and the practice areas filled in |
-| **Scripted lines** | Greeting, neutral handover, 911, technical fault, connected, booked, redirected, goodbye. **Code speaks these, never the model** |
+| **Scripted lines** | Greeting, "are you still there", neutral handover, 911, technical fault, connected, booked, redirected, goodbye. **Code speaks these, never the model** |
 | **Tools** | Seven, below. Facts go in graph state through `Command(update=...)` |
 | **Middleware** | `SpeechGuard` and `RepairHistory` (ours), model retry and model call limit (built in) |
 | **Memory** | LangGraph checkpointer, thread id = call id. Nothing across calls |
@@ -292,6 +292,7 @@ There is no weighted score: a good booking never pays for a leak. Each call runs
 - A verified client is held only on the same name (4 of 49 companies today, no individuals). With near matching it was 17 of 183.
 - An interruption during a write does not undo it. "Wait, no" after a booking is made goes to the receptionist.
 - A connected lawyer is not marked busy.
+- **The page is used by the firm**, to see which decisions were made and why. For the demo the call is placed from the same page. It shows client ids, never client or party names. A page for real callers would have to leave the decisions out.
 - Deployment is out of scope in the brief, so no Supabase. Moving to Postgres stays a later change.
 - No appointment changes, skills, redaction (data is fictional) or voice test set. All are in the backlog.
 

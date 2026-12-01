@@ -26,8 +26,11 @@ from livekit.plugins.langchain import LLMAdapter
 from receptionist.agent.context import CallContext
 from receptionist.agent.lines import TECHNICAL_LINE
 from receptionist.settings import Settings
+from receptionist.voice.record import Recorder
 
 logger = logging.getLogger("receptionist.voice")
+
+AWAY_S = 15.0
 
 
 def turn_handling() -> TurnHandlingOptions:
@@ -47,6 +50,8 @@ def build_session(
     stt: stt.STT,
     tts: tts.TTS,
     vad: vad.VAD,
+    away_s: float = AWAY_S,
+    recorder: Recorder | None = None,
 ) -> AgentSession[None]:
     adapter = LLMAdapter(
         graph,
@@ -61,29 +66,32 @@ def build_session(
         llm=adapter,
         turn_handling=turn_handling(),
         aec_warmup_duration=None,
+        user_away_timeout=away_s,
         # The agent already retries the model. Retrying here would run the whole graph again.
         conn_options=SessionConnectOptions(llm_conn_options=APIConnectOptions(max_retry=0)),
     )
-    recorder = TurnRecorder(context)
-    session.on("conversation_item_added", recorder.on_item)
+    session.on("conversation_item_added", TurnRecorder(context, recorder).on_item)
     return session
 
 
 class ReceptionistAgent(Agent):
-    def __init__(self, settings: Settings) -> None:
+    def __init__(self, settings: Settings, recorder: Recorder | None = None) -> None:
         # The prompt lives in `create_agent`.
         super().__init__(instructions="")
+        self._recorder = recorder
         self._run_timeout_s = settings.run_timeout_s
 
     async def llm_node(
         self, chat_ctx: llm.ChatContext, tools: list[llm.Tool], model_settings: ModelSettings
     ) -> AsyncGenerator[llm.ChatChunk | str]:
         chunks = Agent.default.llm_node(self, chat_ctx, tools, model_settings)
-        async for chunk in with_backstop(chunks, self._run_timeout_s):
+        async for chunk in with_backstop(chunks, self._run_timeout_s, self._recorder):
             yield chunk
 
 
-async def with_backstop(chunks: AsyncIterable[Any], limit_s: float) -> AsyncGenerator[Any]:
+async def with_backstop(
+    chunks: AsyncIterable[Any], limit_s: float, recorder: Recorder | None = None
+) -> AsyncGenerator[Any]:
     """Speak the technical line if a run raises, hangs or ends without a word.
 
     Some failures skip the agent's own middleware entirely, and silence is the one answer a
@@ -108,6 +116,8 @@ async def with_backstop(chunks: AsyncIterable[Any], limit_s: float) -> AsyncGene
         if isinstance(source, AsyncGenerator):
             await source.aclose()
     if not spoke:
+        if recorder:
+            recorder.spoken(TECHNICAL_LINE)
         yield TECHNICAL_LINE
 
 
@@ -117,10 +127,11 @@ def _has_text(chunk: Any) -> bool:
 
 
 class TurnRecorder:
-    """Marks replies heard, and logs one line of timings per turn."""
+    """Marks replies heard, records how each was played, and logs one line of timings per turn."""
 
-    def __init__(self, context: CallContext) -> None:
+    def __init__(self, context: CallContext, recorder: Recorder | None = None) -> None:
         self._context = context
+        self._recorder = recorder
         self._user: dict[str, Any] = {}
 
     def on_item(self, event: ConversationItemAddedEvent) -> None:
@@ -135,6 +146,8 @@ class TurnRecorder:
             return
         if not item.interrupted:
             self._context.played_in_full(item.text_content or "")
+        if self._recorder:
+            self._recorder.played(not item.interrupted, item.metrics.get("e2e_latency"))
         timings = {**self._user, **item.metrics}
         self._user = {}
         line = {key: round(timings[key], 3) for key in TIMINGS if key in timings}

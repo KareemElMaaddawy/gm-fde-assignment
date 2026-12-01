@@ -12,8 +12,10 @@ from livekit.agents.types import NOT_GIVEN
 from livekit.agents.voice import io
 
 from receptionist.agent.context import CallContext
+from receptionist.agent.firm import Firm
 from receptionist.settings import Settings
-from receptionist.voice.session import ReceptionistAgent, build_session
+from receptionist.voice.session import AWAY_S, ReceptionistAgent, build_session
+from receptionist.voice.worker import VoiceCall, build_call
 
 RATE = 24_000
 FRAME_MS = 20
@@ -212,6 +214,7 @@ class Call:
         self.stt: FakeSTT = parts["stt"]
         self.tts: FakeTTS = parts["tts"]
         self.speaker: Speaker = parts["speaker"]
+        self.watch: Any = parts["watch"]
 
     async def say(self, text: str) -> None:
         await self.vad.speak(0.2, stop=False)
@@ -229,7 +232,15 @@ class Call:
 
 
 @asynccontextmanager
-async def call(graph: Any, *, reply_seconds: float = 0.5) -> AsyncIterator[Call]:
+async def call(
+    graph: Any,
+    *,
+    reply_seconds: float = 0.5,
+    firm: Firm | None = None,
+    away_s: float = AWAY_S,
+    greeting: bool = False,
+) -> AsyncIterator[Call]:
+    """With a firm, the call is built as the worker builds it. Without, the session alone."""
     context = CallContext(call_id="call-1")
     parts: dict[str, Any] = {
         "vad": FakeVAD(),
@@ -237,16 +248,27 @@ async def call(graph: Any, *, reply_seconds: float = 0.5) -> AsyncIterator[Call]
         "tts": FakeTTS(reply_seconds),
         "speaker": Speaker(),
     }
-    session = build_session(graph, context, stt=parts["stt"], tts=parts["tts"], vad=parts["vad"])
-    session.input.audio = Microphone()
-    session.output.audio = parts["speaker"]
+    speech = {"stt": parts["stt"], "tts": parts["tts"], "vad": parts["vad"]}
     settings = Settings(
         _env_file=None,  # type: ignore[call-arg]
         openrouter_api_key="test",  # type: ignore[arg-type]
         openai_api_key="test",  # type: ignore[arg-type]
     )
-    await session.start(ReceptionistAgent(settings), record=False)
+    voice: VoiceCall | None = None
+    if firm:
+        voice = build_call(graph, firm, context, settings, **speech, away_s=away_s)
+        session, agent = voice.session, voice.agent
+    else:
+        session = build_session(graph, context, **speech, away_s=away_s)
+        agent = ReceptionistAgent(settings)
+    session.input.audio = Microphone()
+    session.output.audio = parts["speaker"]
+    await session.start(agent, record=False)
+    if voice and greeting:
+        voice.greet()
     try:
-        yield Call(session, context, **parts)
+        yield Call(session, context, **parts, watch=voice and voice.watch)
     finally:
         await session.aclose()
+        if voice:
+            await voice.recorder.done()

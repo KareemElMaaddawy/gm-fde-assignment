@@ -41,6 +41,7 @@ async def test_every_setting_in_spec_3_1() -> None:
     assert options.endpointing["max_delay"] == 3.0
     assert options.preemptive_generation["enabled"] is False
     assert options.aec_warmup_duration is None
+    assert options.user_away_timeout == 15.0
     assert options.stt_context_options["keyterms"] == []
     assert options.stt_context_options["keyterm_detection"]["enabled"] is False
     assert session.conn_options.llm_conn_options.max_retry == 0

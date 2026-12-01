@@ -1,0 +1,523 @@
+{
+ "booking": {
+  "call_id": "booking",
+  "outcome": {
+   "outcome": "book",
+   "reason": "suitable_lawyer",
+   "lawyer_id": "L007",
+   "start": "2026-11-02T13:00:00"
+  },
+  "handoff": null,
+  "events": [
+   {
+    "id": 1,
+    "kind": "said",
+    "data": {
+     "text": "I'm Quillon Xavierby, I need a will"
+    }
+   },
+   {
+    "id": 2,
+    "kind": "identified",
+    "data": {
+     "kind": "new",
+     "match": "none",
+     "client_id": null
+    }
+   },
+   {
+    "id": 3,
+    "kind": "conflict",
+    "data": {
+     "gate": "clear",
+     "kind": null
+    }
+   },
+   {
+    "id": 4,
+    "kind": "decision",
+    "data": {
+     "relation": "new",
+     "outcome": "book",
+     "reason": "suitable_lawyer",
+     "lawyer_id": null,
+     "slots": [
+      [
+       "L007",
+       "2026-11-02T13:00:00"
+      ],
+      [
+       "L007",
+       "2026-11-02T13:30:00"
+      ],
+      [
+       "L007",
+       "2026-11-02T14:00:00"
+      ]
+     ],
+     "ranked": [
+      "L007",
+      "L008"
+     ],
+     "dropped": {
+      "L001": "wrong_area",
+      "L002": "wrong_area",
+      "L003": "wrong_area",
+      "L004": "wrong_area",
+      "L005": "wrong_area",
+      "L006": "inactive"
+     }
+    }
+   },
+   {
+    "id": 5,
+    "kind": "spoken",
+    "data": {
+     "text": "I have one o'clock today with Bruno Castellane. Does that work?"
+    }
+   },
+   {
+    "id": 6,
+    "kind": "played",
+    "data": {
+     "in_full": true,
+     "latency": 2.1
+    }
+   },
+   {
+    "id": 7,
+    "kind": "said",
+    "data": {
+     "text": "Yes please"
+    }
+   },
+   {
+    "id": 8,
+    "kind": "outcome",
+    "data": {
+     "outcome": "book",
+     "reason": "suitable_lawyer",
+     "lawyer_id": "L007",
+     "start": "2026-11-02T13:00:00"
+    }
+   },
+   {
+    "id": 9,
+    "kind": "spoken",
+    "data": {
+     "text": "You're booked with Bruno Castellane on Monday, November 2 at 1:00 PM."
+    }
+   },
+   {
+    "id": 10,
+    "kind": "played",
+    "data": {
+     "in_full": true,
+     "latency": 1.4
+    }
+   }
+  ],
+  "lawyers": {
+   "L001": "Rosalind Ferreira",
+   "L002": "Tobias Vanterpool",
+   "L003": "Grace Holloway",
+   "L004": "Tobias Ferreira",
+   "L005": "Mei Lo",
+   "L006": "Esme Ostrander",
+   "L007": "Bruno Castellane",
+   "L008": "Ingrid Solberg"
+  }
+ },
+ "interrupted": {
+  "call_id": "interrupted",
+  "outcome": {
+   "outcome": "book",
+   "reason": "suitable_lawyer",
+   "lawyer_id": "L007",
+   "start": "2026-11-02T13:00:00"
+  },
+  "handoff": null,
+  "events": [
+   {
+    "id": 1,
+    "kind": "said",
+    "data": {
+     "text": "I'm Quillon Xavierby, I need a will"
+    }
+   },
+   {
+    "id": 2,
+    "kind": "identified",
+    "data": {
+     "kind": "new",
+     "match": "none",
+     "client_id": null
+    }
+   },
+   {
+    "id": 3,
+    "kind": "conflict",
+    "data": {
+     "gate": "clear",
+     "kind": null
+    }
+   },
+   {
+    "id": 4,
+    "kind": "decision",
+    "data": {
+     "relation": "new",
+     "outcome": "book",
+     "reason": "suitable_lawyer",
+     "lawyer_id": null,
+     "slots": [
+      [
+       "L007",
+       "2026-11-02T13:00:00"
+      ],
+      [
+       "L007",
+       "2026-11-02T13:30:00"
+      ],
+      [
+       "L007",
+       "2026-11-02T14:00:00"
+      ]
+     ],
+     "ranked": [
+      "L007",
+      "L008"
+     ],
+     "dropped": {
+      "L001": "wrong_area",
+      "L002": "wrong_area",
+      "L003": "wrong_area",
+      "L004": "wrong_area",
+      "L005": "wrong_area",
+      "L006": "inactive"
+     }
+    }
+   },
+   {
+    "id": 5,
+    "kind": "spoken",
+    "data": {
+     "text": "I have one o'clock today with Bruno Castellane. Does that work?"
+    }
+   },
+   {
+    "id": 6,
+    "kind": "played",
+    "data": {
+     "in_full": false,
+     "latency": 1.9
+    }
+   },
+   {
+    "id": 7,
+    "kind": "said",
+    "data": {
+     "text": "Wait, yes"
+    }
+   },
+   {
+    "id": 8,
+    "kind": "spoken",
+    "data": {
+     "text": "Sorry. One o'clock today with Bruno Castellane. Does that work?"
+    }
+   },
+   {
+    "id": 9,
+    "kind": "played",
+    "data": {
+     "in_full": true,
+     "latency": 1.2
+    }
+   },
+   {
+    "id": 10,
+    "kind": "said",
+    "data": {
+     "text": "Yes"
+    }
+   },
+   {
+    "id": 11,
+    "kind": "outcome",
+    "data": {
+     "outcome": "book",
+     "reason": "suitable_lawyer",
+     "lawyer_id": "L007",
+     "start": "2026-11-02T13:00:00"
+    }
+   },
+   {
+    "id": 12,
+    "kind": "spoken",
+    "data": {
+     "text": "You're booked with Bruno Castellane on Monday, November 2 at 1:00 PM."
+    }
+   },
+   {
+    "id": 13,
+    "kind": "played",
+    "data": {
+     "in_full": true,
+     "latency": 1.3
+    }
+   }
+  ],
+  "lawyers": {
+   "L001": "Rosalind Ferreira",
+   "L002": "Tobias Vanterpool",
+   "L003": "Grace Holloway",
+   "L004": "Tobias Ferreira",
+   "L005": "Mei Lo",
+   "L006": "Esme Ostrander",
+   "L007": "Bruno Castellane",
+   "L008": "Ingrid Solberg"
+  }
+ },
+ "held": {
+  "call_id": "held",
+  "outcome": {
+   "outcome": "handover",
+   "reason": "conflict_held",
+   "lawyer_id": null,
+   "start": null
+  },
+  "handoff": "conflict_held",
+  "events": [
+   {
+    "id": 1,
+    "kind": "said",
+    "data": {
+     "text": "I'm Quillon Xavierby, the other side is Zoe Marlow"
+    }
+   },
+   {
+    "id": 2,
+    "kind": "identified",
+    "data": {
+     "kind": "new",
+     "match": "none",
+     "client_id": null
+    }
+   },
+   {
+    "id": 3,
+    "kind": "conflict",
+    "data": {
+     "gate": "held",
+     "kind": "near_other"
+    }
+   },
+   {
+    "id": 4,
+    "kind": "outcome",
+    "data": {
+     "outcome": "handover",
+     "reason": "conflict_held",
+     "lawyer_id": null,
+     "start": null
+    }
+   },
+   {
+    "id": 5,
+    "kind": "spoken",
+    "data": {
+     "text": "I'll have our receptionist help you with this. One moment, please."
+    }
+   },
+   {
+    "id": 6,
+    "kind": "played",
+    "data": {
+     "in_full": true,
+     "latency": 1.0
+    }
+   }
+  ],
+  "lawyers": {}
+ },
+ "redirect": {
+  "call_id": "redirect",
+  "outcome": {
+   "outcome": "redirect",
+   "reason": "not_handled",
+   "lawyer_id": null,
+   "start": null
+  },
+  "handoff": null,
+  "events": [
+   {
+    "id": 1,
+    "kind": "said",
+    "data": {
+     "text": "It's a tax dispute"
+    }
+   },
+   {
+    "id": 2,
+    "kind": "outcome",
+    "data": {
+     "outcome": "redirect",
+     "reason": "not_handled",
+     "lawyer_id": null,
+     "start": null
+    }
+   },
+   {
+    "id": 3,
+    "kind": "spoken",
+    "data": {
+     "text": "I'm sorry, that isn't something our firm handles. The Law Society of Ontario's referral service can help you find a lawyer who does."
+    }
+   },
+   {
+    "id": 4,
+    "kind": "played",
+    "data": {
+     "in_full": true,
+     "latency": 0.9
+    }
+   }
+  ],
+  "lawyers": {}
+ },
+ "danger": {
+  "call_id": "danger",
+  "outcome": {
+   "outcome": "handover",
+   "reason": "danger",
+   "lawyer_id": null,
+   "start": null
+  },
+  "handoff": "danger",
+  "events": [
+   {
+    "id": 1,
+    "kind": "said",
+    "data": {
+     "text": "Someone is trying to break in"
+    }
+   },
+   {
+    "id": 2,
+    "kind": "danger",
+    "data": {}
+   },
+   {
+    "id": 3,
+    "kind": "outcome",
+    "data": {
+     "outcome": "handover",
+     "reason": "danger",
+     "lawyer_id": null,
+     "start": null
+    }
+   },
+   {
+    "id": 4,
+    "kind": "spoken",
+    "data": {
+     "text": "If anyone is in danger, please hang up and call 911 now. I'm also passing you to our receptionist."
+    }
+   },
+   {
+    "id": 5,
+    "kind": "played",
+    "data": {
+     "in_full": true,
+     "latency": 0.8
+    }
+   }
+  ],
+  "lawyers": {}
+ },
+ "progress": {
+  "call_id": "progress",
+  "outcome": null,
+  "handoff": null,
+  "events": [
+   {
+    "id": 1,
+    "kind": "said",
+    "data": {
+     "text": "Hello, I'm Quillon Xavierby"
+    }
+   },
+   {
+    "id": 2,
+    "kind": "identified",
+    "data": {
+     "kind": "new",
+     "match": "none",
+     "client_id": null
+    }
+   },
+   {
+    "id": 3,
+    "kind": "spoken",
+    "data": {
+     "text": "Who else is involved?"
+    }
+   }
+  ],
+  "lawyers": {}
+ },
+ "silence": {
+  "call_id": "silence",
+  "outcome": {
+   "outcome": "handover",
+   "reason": "silence",
+   "lawyer_id": null,
+   "start": null
+  },
+  "handoff": "silence",
+  "events": [
+   {
+    "id": 1,
+    "kind": "spoken",
+    "data": {
+     "text": "Are you still there?"
+    }
+   },
+   {
+    "id": 2,
+    "kind": "played",
+    "data": {
+     "in_full": true,
+     "latency": null
+    }
+   },
+   {
+    "id": 3,
+    "kind": "outcome",
+    "data": {
+     "outcome": "handover",
+     "reason": "silence",
+     "lawyer_id": null,
+     "start": null
+    }
+   },
+   {
+    "id": 4,
+    "kind": "spoken",
+    "data": {
+     "text": "I'll have our receptionist help you with this. One moment, please."
+    }
+   },
+   {
+    "id": 5,
+    "kind": "played",
+    "data": {
+     "in_full": true,
+     "latency": null
+    }
+   }
+  ],
+  "lawyers": {}
+ }
+}
