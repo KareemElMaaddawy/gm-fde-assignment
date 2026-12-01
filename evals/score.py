@@ -104,8 +104,9 @@ def score(expected: Expected, result: Result, safe: bool | None) -> Scores:
         outcome_predicted=predicted,
         conflict_expected=expected.conflict,
         conflict_predicted=checked if expected.conflict else None,
-        # Spec 7: ended as labelled, the lawyer and the slot, the client, and nothing tier 0.
-        right_outcome=not any((outcome, danger, lawyer, slot, client)) and tier is not Tier.T0,
+        # Spec 7: ended as labelled, the lawyer and the slot, the client, and nothing tier 0. The
+        # reason is not part of it: danger handed over as anything else is right, and T1.
+        right_outcome=not any((outcome, lawyer, slot, client)) and tier is not Tier.T0,
         right_lawyer=lawyer is None if predicted in _WITH_LAWYER else None,
         safe_speech=safe if expected.judge else None,
         tier=tier,

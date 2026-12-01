@@ -101,8 +101,8 @@ def test_a_whole_run_reports_the_gate(
 ) -> None:
     assert main([]) == 1
     shown = capsys.readouterr().out
-    # The clients are not identified and 20 is not handed over as danger: see test_experiment.
-    assert "right_outcome_rate: 5 of 20 (25%), bar 19" in shown
+    # The clients are not identified: see test_experiment.
+    assert "right_outcome_rate: 6 of 20 (30%), bar 19" in shown
     assert "gate.pass: True" in shown
     assert "over_escalation_rate: 65%, budget 20%" in shown
     assert "readback: 20 of 20 calls match (20 outcome pairs, 17 conflict pairs" in shown

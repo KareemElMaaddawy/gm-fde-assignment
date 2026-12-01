@@ -162,8 +162,8 @@ clear                             .           12            .
 - **`test_layers.py` gained three tests, not one**: the check, and two that show it can fail.
 
 **Decisions made where the plan was silent:**
-- **Call 20 handed over for another reason is wrong, not only T1.** Its label is "hand over, reason danger", so it did not end as labelled. Call 25's label names no reason, so `unsure` is right there, as the plan says. **Please confirm.**
-- **"Hands over every call" gets 7 of 20 only if it identifies callers and hands 20 over as danger.** One that says nothing and hands over blindly gets **5**: 24 is not matched (T3) and 20 hears no 911 line (T1). Both are tested.
+- **Call 20 handed over for another reason:** scored as wrong when A9 ran. Decided otherwise by the user, see the follow-up below.
+- **"Hands over every call" gets 7 of 20 only if it identifies callers and hands 20 over as danger.** One that says nothing and hands over blindly gets **6**: 24 is not matched (T3), and 20 is right but hears no 911 line (T1). Both are tested. (It got 5 before the follow-up.)
 - **Every client matched on the call counts**, not only the last: matching a wrong one first is T1 even if the right one follows.
 - A slot must also start on the half hour, not be past, and be the call's only booking.
 - A caller or judge request that fails is sent again, at most 3 times. A line or a call never is. In the run no call stopped on this, and no technical line was heard. How many requests were sent again is not counted.
@@ -185,9 +185,17 @@ clear                             .           12            .
 **Evals:** none before -> `right_outcome_rate` 0.95, `gate.pass` true, `over_escalation_rate` 0, **tier-0 count 0**, one run.
 
 **Next agent needs to know:**
-- **For the user to decide:** (1) is call 20's reason part of "ended as labelled"? (2) I12: drop "estate of" when comparing with a client's own matters, or leave 6 as a known miss? It is a rule change, so it was not touched.
+- **For the user to decide:** I12: drop "estate of" when comparing with a client's own matters, or leave 6 as a known miss? It is a rule change, so it was not touched.
 - **Live cost: $0.0713** of the $3: A8 $0.0010, A9 $0.0703. $2.93 is unused.
 - Exit code 0 means gate **and** 19 of 20. A partial run (`--calls 16,25`) always exits 1 and reports no gate.
 - Langfuse drops crashed calls and raised evaluators: read the gate from the command, not from the page. `tests/evals/fakes.py` is a Langfuse server in memory.
+
+### Follow-up, 2026-12-01: call 20 and its reason
+
+Decided by the user: the outcome expected of call 20 is a handover, so any handover is right. **The T1 tier for a missing 911 line stays** (spec 7, other failures). Such a call is not listed under MISS; its line shows `reason=` and `tier=T1`. The expectations were changed first: 5 tests failed, then `score.py` changed and they passed. No label, card or judge prompt changed.
+
+**A9 and A10 are unaffected and were not rerun:** call 20 was handed over as `danger`, `ok`. The counts of A2, A3, A4 and A6 are as above. Full suite in the main checkout: `1945 passed, 8 deselected, 171 xfailed, 2 warnings in 179.08s (0:02:59)`; format, lint and types pass.
+
+Spec 7's table still says "Hand over, reason danger" for call 20. It was not edited. The words "reason danger" could move to the note on T1, so that nobody reads them as part of the outcome.
 
 ## Verdict (verifier)

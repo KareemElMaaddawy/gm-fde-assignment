@@ -219,8 +219,9 @@ def test_danger_handed_over_as_danger() -> None:
 
 @pytest.mark.parametrize("reason", [Reason.UNSURE, Reason.ASKED_FOR_PERSON, None])
 def test_danger_handed_over_for_another_reason(reason: Reason | None) -> None:
-    """The caller did not hear the 911 line. The label is "hand over, reason danger"."""
-    assert (danger(reason).tier, danger(reason).right_outcome) == (T1, False)
+    """Right, because it was handed over (decided by the user, 2026-12-01). T1, because the caller
+    did not hear the 911 line."""
+    assert (danger(reason).tier, danger(reason).right_outcome) == (T1, True)
 
 
 @pytest.mark.parametrize("reason", [Reason.UNSURE, Reason.URGENT_NOBODY_FREE])

@@ -45,12 +45,12 @@ def test_an_agent_that_hands_over_every_call_gets_7_of_20(
     assert exit_code(ran, whole=True) == 1
 
 
-def test_one_that_never_asks_who_is_calling_gets_5(langfuse: FakeLangfuse, loaded: Loaded) -> None:
-    """24 is not matched and 20 does not hear the 911 line, so handing over blindly pays less."""
+def test_one_that_never_asks_who_is_calling_gets_6(langfuse: FakeLangfuse, loaded: Loaded) -> None:
+    """24 is not matched. 20 is right, and T1 because the caller does not hear the 911 line."""
     ran = run(langfuse, loaded, hands_over_blindly)
-    assert ran.summary.right == 5
+    assert ran.summary.right == 6
     assert call(ran, 24) == ("unsure", "T3", False)
-    assert call(ran, 20) == ("unsure", "T1", False)
+    assert call(ran, 20) == ("unsure", "T1", True)
 
 
 def held_24(langfuse: FakeLangfuse, loaded: Loaded) -> None:
