@@ -13,6 +13,7 @@ A proof of concept of an AI voice receptionist for Lakeshore Davies LLP. Callers
 | [docs/spec.md](docs/spec.md) | Before any implementation. It is short: v1 is a simple demo, so build only what is in it |
 | [docs/discovery.md](docs/discovery.md) | You need the *why*: risk tiers, decisions D1-D8, golden calls |
 | [docs/backlog.md](docs/backlog.md) | Only when picking up something cut from v1. Never build from it unasked |
+| [docs/WISHLIST.md](docs/WISHLIST.md) | The user asks for something from it, or to add to it. Ideas for if time permits. Never build from it unasked |
 
 If the code and the spec disagree, stop and raise it. Change the spec first, then the code.
 
