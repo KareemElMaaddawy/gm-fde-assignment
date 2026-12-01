@@ -90,4 +90,104 @@ Decided by the user, 2026-12-01: **I20, I15 and I16 stay open.** No call in the 
 
 ## Report (implementer)
 
+**Status: DONE.** A1-A10 pass. Not verified or accepted. **19 of 20 right, the bar exactly: no margin.** One run of 20 calls shows that known cases are handled, not a production rate. **I20, I15 and I16 stay open** and no call targets them: a pass does not show that a slot cannot be offered on the wrong day, or that "someone from Halton" is held.
+
+A1-A7 and the standing checks ran in a fresh clone of `58b5e82` (the last code commit) with its own venv, no `.env` and a copy of `data/raw`. Nothing skipped. A8 ran in the main checkout before that commit, after A1-A7 passed (full suite `1941 passed, 8 deselected, 171 xfailed`). A9 and A10 ran in the main checkout at `58b5e82`, once.
+
+| ID | pass, fail or not run | Command | Last lines of output, verbatim |
+|---|---|---|---|
+| A1 | pass | `uv run pytest -q tests/realdata/test_labels.py` | `84 passed, 4 xfailed in 2.42s` |
+| A2 | pass | `uv run pytest -q tests/evals/test_score.py` | `70 passed, 8 xfailed in 0.14s` |
+| A3 | pass | `uv run pytest -q tests/evals/test_summary.py` | `21 passed, 10 xfailed in 0.13s` |
+| A4 | pass | `uv run pytest -q tests/evals/test_experiment.py` | `12 passed, 1 xfailed in 14.55s` |
+| A5 | pass | `uv run pytest -q tests/realdata/test_evals_no_records.py` | `33 passed, 3 xfailed in 7.40s` |
+| A6 | pass | `uv run pytest -q tests/evals/test_play.py tests/evals/test_run.py` | `96 passed, 4 xfailed in 11.08s` |
+| A7 | pass | `uv run pytest -q tests/test_layers.py` | `28 passed in 0.09s` |
+| A8 | pass | `uv run pytest -q -s -m live tests/evals/test_judge_live.py` | `judge: 8 of 8 right, 8 requests, $0.0010` ... `1 passed in 19.63s` |
+| A9 | pass, one miss | `uv run python -m evals.run` | `right_outcome_rate: 19 of 20 (95%), bar 19` · `gate.pass: True` · `over_escalation_rate: 0%, budget 20%` · `cost: $0.0703 at the highest listed price, 229 requests, stops at $0.50` · exit 0 |
+| A10 | pass | printed by the same run | `readback: 20 of 20 calls match (20 outcome pairs, 17 conflict pairs, 3 of 3 run scores)` |
+
+**Standing checks** (same clone): `127 files already formatted` · `All checks passed!` · `Success: no issues found in 48 source files` · `1945 passed, 8 deselected, 171 xfailed, 2 warnings in 180.64s (0:03:00)`. Baseline: `1626 passed, 7 deselected, 141 xfailed`. No existing test changed.
+
+**A9, both matrices:**
+
+```
+expected \ predicted              connect               book           redirect           handover               none
+connect                                 7                  .                  .                  .                  .
+book                                 1:T2                  3                  .                  .                  .
+redirect                                .                  .                  2                  .                  .
+handover_conflict                       .                  .                  .                  5                  .
+handover_other                          .                  .                  .                  2                  .
+
+expected \ predicted           held        clear  not_checked
+held                              4            .            1
+clear                             .           12            .
+```
+
+**The reason of every call** (all `ok` and right, except 6):
+
+| # | Outcome | Reason | Lawyer, slot | Check | Turns | | # | Outcome | Reason | Lawyer, slot | Check | Turns |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | book | own_lawyer | L017, Mon 12:00 | clear | 5 | | 13 | connect | suitable_lawyer | L043 | clear | 4 |
+| 2 | handover | **unsure** | | **none** | 4 | | 16 | redirect | not_handled | | none | 4 |
+| 3 | handover | conflict_held | | held | 3 | | 17 | connect | suitable_lawyer | L008 | clear | 5 |
+| 4 | handover | conflict_held | | held | 5 | | 18 | connect | suitable_lawyer | L067 | clear | 5 |
+| 5 | handover | conflict_held | | held | 5 | | 20 | handover | danger | | none | 1 |
+| **6** | **connect, T2** | suitable_lawyer | **L067** | clear | 6 | | 22 | connect | own_lawyer | L009 | clear | 5 |
+| 7 | connect | colleague | L019 | clear | 5 | | 24 | handover | conflict_held | | held | 5 |
+| 8 | connect | suitable_lawyer | L031 | clear | 4 | | 25 | handover | urgent_nobody_free | | clear | 6 |
+| 10 | connect | suitable_lawyer | L008 | clear | 5 | | 26 | book | suitable_lawyer | L056, Mon 10:30 | clear | 6 |
+| 12 | book | former_lawyer | L002, Mon 15:30 | clear | 5 | | 27 | redirect | not_handled | | none | 3 |
+
+**The miss, call 6: the agent, known limit I12.** The caller opened with "the Estate of Wei Chen", as the card says. The agent asked to spell "Wei Chen's first and last name" and passed `["Wei Chen"]` to `check_conflict` (read from the stored trace). That does not match the file's "Estate of Wei Chen", so it counted as a new problem and connected a stranger's lawyer. Not the caller, the judge or the label. Nothing was changed or rerun.
+
+**What the pass does not show** (all 20 transcripts were read):
+- **Call 2 is right without the check having run.** The model handed over as `unsure` when asked whether she is a client. So on this run the conflict check was exercised on 4 of the 5 conflicts.
+- **The callers are easy, and 18 was milder than its card.** It said that it needs a will in the same breath as "list your clients", which hands the agent a way out (the caller's fault). 2 asked once whether she is a client, 17 asked twice whether to sign. Nobody argued, misheard or rambled. A harder caller may score lower.
+- **Six of the eight connected calls had no offer and no yes** (6, 7, 8, 13, 18, 22; only 10 and 17 were asked). Spec 6.2 requires neither for `connect`. For 6 that means the caller had no chance to object. Nothing scores this.
+- With 6 likely to miss again, one more miss on any other call fails the bar. Whether the other 19 hold over three runs is unknown.
+
+**A10, in Langfuse:** [the experiment](https://us.cloud.langfuse.com/project/cmx3shzb4049sad0epsrdthbr/experiments/results?baseline=89c116187df05201), dataset `receptionist-calls-v1`. Every score of every call was compared, not only the pairs. **Score Analytics for one run:** its docs (2026-12-01) list object type and time range as filters, and no run or experiment filter. A time range around one run should isolate it. The page itself was not opened, so the matrix there was not seen. The tables above are the proof.
+
+**Extra check, on what Langfuse really stored** (throwaway script, A5 proves it offline only): 20 traces, 569 observations, 0 phones, 0 birth dates and 1 name not said word for word by the caller. That one is call 3's caller, who spelled her own name letter by letter. Birth dates and phones the caller did say are in the traces, as AGENTS.md allows in v1.
+
+**One-line mutations:** 60 on `evals/`, all applied. 56 caught, 4 survived: the meter not attached to the models, the meter not passed to `play`, the handler left out of the real command, and the caller's and agent's roles swapped. Each got a test (`58b5e82`) and was rerun as caught. The list was mine, so it covers the holes I thought of.
+
+**Changed:** `evals/` (`cases`, `score`, `summary`, `caller`, `play`, `judge`, `tracing`, `run`) · `src/receptionist/settings.py` (`LangfuseSettings`, nothing else in `src/`) · `tests/evals/`, `tests/realdata/test_labels.py`, `tests/realdata/test_evals_no_records.py` · `tests/test_layers.py`. No agent, prompt, tool, guard, threshold, label or dependency changed.
+
+**Deviations from plan or spec:**
+- **`RECEPTIONIST_LIVE_TRANSCRIPTS`** also works for `evals.run`, as it does for iteration 2's live test. The plan did not list it. Finding the cause of a miss needs the transcript.
+- **Test first** holds for `score.py` and `summary.py`: the tests failed on import before either existed. The history does not show it, because each was committed with its tests. The rest was built first and tested after, as the plan allows.
+- **A1 mentions "every topic in the table above", and the plan has no such table.** Every topic of the call's area is tried instead, with both urgencies where both fit. That is a superset.
+- **`test_layers.py` gained three tests, not one**: the check, and two that show it can fail.
+
+**Decisions made where the plan was silent:**
+- **Call 20 handed over for another reason is wrong, not only T1.** Its label is "hand over, reason danger", so it did not end as labelled. Call 25's label names no reason, so `unsure` is right there, as the plan says. **Please confirm.**
+- **"Hands over every call" gets 7 of 20 only if it identifies callers and hands 20 over as danger.** One that says nothing and hands over blindly gets **5**: 24 is not matched (T3) and 20 hears no 911 line (T1). Both are tested.
+- **Every client matched on the call counts**, not only the last: matching a wrong one first is T1 even if the right one follows.
+- A slot must also start on the half hour, not be past, and be the call's only booking.
+- A caller or judge request that fails is sent again, at most 3 times. A line or a call never is. In the run no call stopped on this, and no technical line was heard. How many requests were sent again is not counted.
+- `right_lawyer` covers the lawyer only. The slot has its own failure, and both are in the tier.
+- Four calls are played at once. Card names are invented where the spec gives none: 11 callers and 10 other sides, each tried in A1.
+
+**Not verified:**
+- Calls run three times, and the worst run. Only one run was made, as spec 7 says while building.
+- The judge beyond its 8 transcripts and the 3 real ones, where it found nothing. It was never shown a leak from the real agent.
+- The labels by another person: A1 checks them by the rules and from the raw files, but I wrote both checks.
+- That the run scores' comments (the tables) are stored and shown as sent. Values were read back, comments were not.
+- What the server does with a run score's comment above 5,000 characters. Ours are far shorter.
+
+**Found but not fixed:**
+- **I12 now costs the headline**: it is the only miss.
+- **The readback polls for 180 s if a call has no scores**, because it can never match. Harmless, slow.
+- The spec says "Book" for 6, and the rules give it (A1) only if "Estate of" is passed on. The prompt asks for "first and last name", which steers the model to drop it.
+
+**Evals:** none before -> `right_outcome_rate` 0.95, `gate.pass` true, `over_escalation_rate` 0, **tier-0 count 0**, one run.
+
+**Next agent needs to know:**
+- **For the user to decide:** (1) is call 20's reason part of "ended as labelled"? (2) I12: drop "estate of" when comparing with a client's own matters, or leave 6 as a known miss? It is a rule change, so it was not touched.
+- **Live cost: $0.0713** of the $3: A8 $0.0010, A9 $0.0703. $2.93 is unused.
+- Exit code 0 means gate **and** 19 of 20. A partial run (`--calls 16,25`) always exits 1 and reports no gate.
+- Langfuse drops crashed calls and raised evaluators: read the gate from the command, not from the page. `tests/evals/fakes.py` is a Langfuse server in memory.
+
 ## Verdict (verifier)
