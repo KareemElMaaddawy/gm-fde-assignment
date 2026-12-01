@@ -547,6 +547,7 @@ class Reason(StrEnum):
     WANTS_OTHER_LAWYER = "wants_other_lawyer"
     UNSURE = "unsure"
     BLOCKED_REPLY = "blocked_reply"
+    SILENCE = "silence"
 
 
 class HandoverReason(StrEnum):
