@@ -73,3 +73,19 @@ class RuleSettings(BaseSettings):
 
 def get_rule_settings() -> RuleSettings:
     return RuleSettings()
+
+
+class LangfuseSettings(BaseSettings):
+    """Traces and evals. Separate from `Settings`, so a call needs no Langfuse keys."""
+
+    model_config = SettingsConfigDict(
+        env_file=".env", env_prefix="LANGFUSE_", extra="ignore", hide_input_in_errors=True
+    )
+
+    public_key: str
+    secret_key: SecretStr
+    base_url: str
+
+
+def get_langfuse_settings() -> LangfuseSettings:
+    return LangfuseSettings()  # type: ignore[call-arg]  # values come from the environment
