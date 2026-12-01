@@ -1,9 +1,13 @@
 """Keys, model names and limits. Read from the environment and `.env`."""
 
+from datetime import datetime
+from pathlib import Path
 from typing import Literal
 
-from pydantic import SecretStr
+from pydantic import NaiveDatetime, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+from receptionist.domain.model import Limits
 
 AGENT_NAME = "receptionist"
 
@@ -38,3 +42,34 @@ class Settings(BaseSettings):
 
 def get_settings() -> Settings:
     return Settings()  # type: ignore[call-arg]  # values come from the environment
+
+
+class RuleSettings(BaseSettings):
+    """Clock, database and limits. Separate from `Settings`, so loading the data needs no keys."""
+
+    model_config = SettingsConfigDict(
+        env_file=".env", env_prefix="RECEPTIONIST_", extra="ignore", hide_input_in_errors=True
+    )
+
+    # Naive Toronto time, as in the files. Frozen because the calendar covers Nov 2-13, 2026 only.
+    now: NaiveDatetime = datetime(2026, 11, 2, 10, 0)
+    database: Path = Path("data/receptionist.db")
+
+    # Spec 5. Not to be tuned while building (spec 9).
+    name_person: float = 0.80
+    name_company_word: float = 0.66
+    name_company_joined: float = 0.92
+    name_partial_word: float = 0.80
+
+    @property
+    def limits(self) -> Limits:
+        return Limits(
+            person=self.name_person,
+            company_word=self.name_company_word,
+            company_joined=self.name_company_joined,
+            partial_word=self.name_partial_word,
+        )
+
+
+def get_rule_settings() -> RuleSettings:
+    return RuleSettings()
