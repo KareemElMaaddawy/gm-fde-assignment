@@ -58,4 +58,81 @@
 
 ## Report (implementer)
 
+**Status:** DONE. A1-A10 pass and every number in the plan reproduces. Not yet verified or accepted.
+
+Run in a fresh clone of the last code commit with its own venv and a copy of `data/raw`. Every xfail is a strict mutant.
+
+| ID | pass, fail or not run | Command | Last line of output, verbatim |
+|---|---|---|---|
+| A1 | pass | `uv run pytest -q tests/data/test_classify.py tests/realdata/test_load.py` | `54 passed, 3 xfailed in 0.48s` |
+| A2 | pass | `uv run pytest -q tests/domain/test_names.py tests/domain/test_identity.py` | `113 passed, 2 xfailed in 0.09s` |
+| A3 | pass | `uv run pytest -q tests/domain/test_conflict.py` | `66 passed, 4 xfailed in 0.08s` |
+| A4 | pass | `uv run pytest -q tests/realdata/test_conflict.py` | `4 passed, 2 xfailed in 10.14s` |
+| A5 | pass | `uv run pytest -q tests/domain/test_matters.py tests/realdata/test_matters.py` | `19 passed, 2 xfailed in 0.37s` |
+| A6 | pass | `uv run pytest -q tests/domain/test_matching.py tests/domain/test_availability.py` | `57 passed, 4 xfailed in 0.09s` |
+| A7 | pass | `uv run pytest -q tests/data/test_bookings.py` | `22 passed, 2 xfailed in 1.03s`, and 25 of 25 repeats in the main checkout |
+| A8 | pass | `uv run pytest -q tests/domain/test_decide.py` | `61 passed, 5 xfailed in 0.10s` |
+| A9 | pass | `uv run pytest -q tests/realdata/test_calls.py` | `13 passed in 0.22s` |
+| A10 | pass | `uv run pytest -q tests/test_layers.py` | `23 passed in 0.04s` |
+
+Without `data/raw` the 39 tests in `tests/realdata/` skip, and A4 and A9 then report nothing but skips.
+
+**Standing checks** (same clone):
+- format: `73 files already formatted` · lint: `All checks passed!` · types: `Success: no issues found in 33 source files`
+- unit tests, with iteration 0's: `480 passed, 6 deselected, 33 xfailed in 91.90s (0:01:31)`
+
+**Check first:**
+- **SQLite:** `begin()` is not enough. In a two-connection probe both passed the check and both inserted. With `BEGIN IMMEDIATE` one did. Writing transactions use it, reads use plain `BEGIN`.
+- **RapidFuzz** is typed (`py.typed`), so nothing is wrapped.
+
+**A4 failed on its first run, because of my code, not the rule.** 5 of about 418,000 one-letter errors were missed. I had added "madam" and "ltee" to the dropped titles and suffixes, and a misheard "Adam" or "Lee" became one of them and vanished. No threshold changed. A failing test on invented names came first, then the lists were shortened. Suffixes too close to surnames (Co., LP, Ltee, ULC, "company") still show that a name is a company, but are no longer dropped.
+
+**One-line mutations**, as the iteration 0 verifier did: 53 ran, 44 caught, 9 survived, and 1 more did not apply. Two survivors were redundant code, now removed. Seven were gaps in the tests, all closed and rerun as caught. The other 44 were not rerun after that. The list was mine, so it proves less than a verifier's would.
+
+**Changed:** `domain/` model, names, identity, conflict, matters, availability, matching, decide · `data/` schema, classify, load, repositories · `ingest.py` · `settings.py` (`RuleSettings`) · `tests/` domain, data, realdata, `test_layers.py`, `test_settings.py` · `docs/improvements.md` (I12, I13). No dependency and no model, prompt or threshold changed.
+
+**Deviations from plan or spec:**
+- `book` returns `BookResult(status, slot)` instead of a bare `BOOKED | TAKEN`. A repeat that asks for another slot must report the first one, or the agent could announce a booking this call does not have.
+- `close` and `same` take a `StoredName` (normalized words and kind), because the stored kind picks the rule.
+
+- **Tests and code were written together, step by step, not strictly test first.** From step 3 the code was usually written just before its tests. The normalizing fix did start with a failing test.
+- **Intermediate commits** passed format, lint, types and the tests of `domain`, `data` and `realdata` that existed. The full suite with iteration 0's ran only at the end.
+
+**Decisions made where the plan was silent:**
+- **No new table for the calendar's window.** It is the first and last day with an entry: Nov 2 to 13, as in the file. Spec 4's eight tables are unchanged.
+- **Partial names work both ways,** so "Allstate Insurance" holds against "Allstate". Crown aliases are one party.
+- **`same` ignores a person's middle name** ("never counts against a match").
+- **Own-matter treatment holds if either the name said or the name on file** is a client's.
+- **A name with nothing left after normalizing is held**, the caller's or the other side's.
+- **Ambiguous is a failed try**, so two of them hand over.
+- **A matter's parties include its insurer** when finding the matter. It is held by the conflict check anyway.
+- **An asked-for later time is never connected now.** `not_before` has no effect on urgent calls.
+- **On their own matter the client's lawyer comes first**, and a lawyer they ask for by name is first among the colleagues. For everyone, the requested lawyer comes before the former one.
+- **A colleague is never the own lawyer again**, so if nobody else has a slot it is a handover, even if the own lawyer has a later one.
+- **`book` also refuses** a time that is not a real slot, and a lawyer who is on leave or unknown.
+- **Topics:** one per kind of summary, 63 and `OTHER`. The five for personal injury are the spec's, so accident-benefit disputes are motor vehicle.
+
+**Not verified:**
+- 10x data and the 50 ms limit (iteration 5). Today, per call on this laptop: conflict check 1.2 ms, reading the book 3.1 ms, lawyers 1.4 ms, calendar 2.2 ms.
+- The patterns in `classify` and `adverse_names` are written for these summaries. A summary worded otherwise gets no area, which the load reports as an error, and a name in it could be missed, which nothing reports.
+- A9 assumes the model extracted every fact correctly.
+- mypy covers `src` only, as configured.
+
+**Found but not fixed.** None of these is a number in this plan, so none is BLOCKED. Three numbers in other documents do not reproduce:
+- **Spec 5: "settles 92 of the 95 clients".** 92 compares raw spellings. Ignoring suffixes, as the rule requires, gives **91**: one client has "X Inc." and "X Limited" with two lawyers. Area settles that client, so A5 still finds all 365.
+- **Spec 9: "16 of 183" held with near matching.** It is **17**. The 17th is close only when the words are sorted, which this plan added.
+- **Improvements I9: 18 of 365.** It is **14** with these topics. A finer topic list is the likely reason. Not confirmed.
+- **"City of X" without a suffix is exempt even if it is not a public body** (a shop called "City of Lights"). The plan asks for this, and it fails open. No client name is exempt today.
+- I12 and I13 in [improvements.md](../improvements.md).
+
+**Evals:** not applicable before iteration 3
+
+**Next agent needs to know:**
+- `which_matter` returns the matter. Build `Need` from its area, side and topic, with `own_lawyer`. `tests/realdata/test_calls.py` shows the whole path.
+- A lawyer asked for by name is an id here. Turning a spoken name into one is iteration 2's.
+- Iteration 2's `book` tool calls `Repository.book` in `shielded`, and speaks the slot in the result, never the one it asked for.
+- `events` and `handoffs` exist and are empty. `handoffs` is unique per call.
+- Iteration 0's verifier asked for a second-offer test in A5 before `book` exists. Out of scope here, so still to do.
+- The voice suite is still the slow part of the unit tests. The A4 file adds 10 s.
+
 ## Verdict (verifier)
