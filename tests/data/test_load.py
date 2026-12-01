@@ -1,11 +1,14 @@
 """A bad file must fail without quoting a record, and must change nothing."""
 
 import json
+from datetime import datetime
 from pathlib import Path
+from typing import Any
 
 import pytest
-from sqlalchemy import Engine, func, select
+from sqlalchemy import Engine, func, insert, select
 
+from receptionist import ingest
 from receptionist.data import schema
 from receptionist.data.load import LoadError, load
 from receptionist.data.schema import open_engine
@@ -108,3 +111,52 @@ def test_a_failed_load_changes_nothing_and_quotes_nothing(tmp_path: Path, engine
     assert "Hush" not in str(error.value)
     with engine.connect() as connection:
         assert connection.scalar(select(func.count()).select_from(schema.matters)) == 1
+
+
+CALL_ROWS: dict[str, dict[str, Any]] = {
+    "bookings": {"lawyer_id": "L1", "start": datetime(2026, 11, 2, 12)},
+    "events": {"at": datetime(2026, 11, 2, 10), "kind": "said", "data": {}},
+    "handoffs": {"at": datetime(2026, 11, 2, 10), "reason": "unsure"},
+    "outcomes": {"at": datetime(2026, 11, 2, 10), "outcome": "redirect", "reason": "not_handled"},
+}
+
+
+@pytest.mark.parametrize("name", CALL_ROWS)
+def test_ingest_refuses_without_reset_when_only_this_table_has_rows(
+    name: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("RECEPTIONIST_DATABASE", str(tmp_path / "ingest.db"))
+    write(tmp_path)
+    table = schema.metadata.tables[name]
+    engine = open_engine(tmp_path / "ingest.db")
+
+    def ingested(*args: str) -> tuple[int, int | None]:
+        code = ingest.main(["--raw", str(tmp_path), *args])
+        with engine.connect() as connection:
+            return code, connection.scalar(select(func.count()).select_from(table))
+
+    assert ingested() == (0, 0)
+    with engine.begin() as connection:
+        connection.execute(insert(table), {"call_id": "call", **CALL_ROWS[name]})
+    assert ingested() == (1, 1)
+    assert ingested("--reset") == (0, 0)
+
+
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="mutant: not a call table")
+def test_mutant_outcomes_is_not_a_call_table(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    kept = tuple(table for table in schema.CALL_TABLES if table.name != "outcomes")
+    monkeypatch.setattr(schema, "CALL_TABLES", kept)
+    test_ingest_refuses_without_reset_when_only_this_table_has_rows(
+        "outcomes", tmp_path, monkeypatch
+    )
+
+
+def test_ingest_fails_when_a_matter_has_no_area(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("RECEPTIONIST_DATABASE", str(tmp_path / "ingest.db"))
+    unknown = {**MATTER, "summary": "Something nobody has written before."}
+    write(tmp_path, [{**CLIENT, "matters": [unknown]}])
+    assert ingest.main(["--raw", str(tmp_path)]) == 1

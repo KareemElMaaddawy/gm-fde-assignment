@@ -16,9 +16,7 @@ from receptionist.settings import get_rule_settings
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="receptionist.ingest", description=__doc__)
     parser.add_argument("--raw", type=Path, default=Path("data/raw"))
-    parser.add_argument(
-        "--reset", action="store_true", help="also delete bookings, events and handoffs"
-    )
+    parser.add_argument("--reset", action="store_true", help="also delete what calls wrote")
     args = parser.parse_args(argv)
     try:
         report = load(args.raw, open_engine(get_rule_settings().database), reset=args.reset)

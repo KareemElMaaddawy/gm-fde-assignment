@@ -9,19 +9,26 @@ import pytest
 from sqlalchemy import Engine, UniqueConstraint, insert, select, text
 
 from receptionist.data import repositories, schema
-from receptionist.data.repositories import BookResult, BookStatus, Repository
+from receptionist.data.repositories import Recorded, Repository
 from receptionist.data.schema import create_all, open_engine
-from receptionist.domain.model import Area, Slot
+from receptionist.domain.model import Area, Outcome, Reason, Slot
 
 TEN = datetime(2026, 11, 2, 10)
 ELEVEN = datetime(2026, 11, 2, 11)
 
 
-def booked(lawyer: str = "L1", start: datetime = TEN) -> BookResult:
-    return BookResult(BookStatus.BOOKED, Slot(lawyer, start))
+def booked(lawyer: str = "L1", start: datetime = TEN) -> Recorded:
+    return Recorded(Outcome.BOOK, Reason.OWN_LAWYER, Slot(lawyer, start), lawyer)
 
 
-TAKEN = BookResult(BookStatus.TAKEN)
+TAKEN = None
+
+
+class Bookings(Repository):
+    """Every booking here has the same reason and the same moment."""
+
+    def book(self, call_id: str, lawyer_id: str, start: datetime) -> Recorded | None:  # type: ignore[override]
+        return super().book(call_id, lawyer_id, start, Reason.OWN_LAWYER, TEN)
 
 
 def fill(engine: Engine) -> None:
@@ -65,6 +72,14 @@ def without_unique_keys(engine: Engine) -> Engine:
         connection.execute(
             text("CREATE TABLE bookings (id INTEGER PRIMARY KEY, call_id, lawyer_id, start)")
         )
+        # A booking now comes with its outcome, whose key would hide the missing one.
+        connection.execute(text("DROP TABLE outcomes"))
+        connection.execute(
+            text(
+                "CREATE TABLE outcomes"
+                " (id INTEGER PRIMARY KEY, call_id, at, outcome, reason, lawyer_id, start)"
+            )
+        )
     return engine
 
 
@@ -76,16 +91,16 @@ def rows(engine: Engine) -> list[tuple[str, str]]:
 
 def race(
     engine: Engine, monkeypatch: pytest.MonkeyPatch, *requests: tuple[str, str, datetime]
-) -> list[BookResult]:
+) -> list[Recorded | None]:
     """Two connections, each in its own thread, released together just before they begin."""
     together = threading.Barrier(len(requests), timeout=5)
-    results: list[BookResult] = []
+    results: list[Recorded | None] = []
 
     def one(request: tuple[str, str, datetime]) -> None:
         own = open_engine(Path(str(engine.url.database)))
         own.connect().close()
         together.wait()
-        results.append(Repository(own).book(*request))
+        results.append(Bookings(own).book(*request))
         own.dispose()
 
     # Make each check slow, so that checks done outside the lock would overlap.
@@ -106,13 +121,13 @@ def race(
 
 
 def test_booked(engine: Engine) -> None:
-    assert Repository(engine).book("call", "L1", TEN) == booked()
+    assert Bookings(engine).book("call", "L1", TEN) == booked()
     assert rows(engine) == [("call", "L1")]
 
 
 def test_two_connections_race_for_one_slot(engine: Engine, monkeypatch: pytest.MonkeyPatch) -> None:
     results = race(engine, monkeypatch, ("one", "L1", TEN), ("two", "L1", TEN))
-    assert sorted(results, key=lambda r: r.status) == [booked(), TAKEN]
+    assert sorted(results, key=lambda r: r is TAKEN) == [booked(), TAKEN]
     assert len(rows(engine)) == 1
 
 
@@ -121,19 +136,19 @@ def test_two_connections_race_with_one_call(
 ) -> None:
     results = race(engine, monkeypatch, ("call", "L1", TEN), ("call", "L2", ELEVEN))
     assert results[0] == results[1]
-    assert results[0].status is BookStatus.BOOKED
+    assert results[0] is not TAKEN
     assert len(rows(engine)) == 1
 
 
 def test_two_lawyers_at_one_time_are_two_bookings(engine: Engine) -> None:
-    repository = Repository(engine)
+    repository = Bookings(engine)
     assert repository.book("one", "L1", TEN) == booked()
     assert repository.book("two", "L2", TEN) == booked("L2")
     assert len(rows(engine)) == 2
 
 
 def test_the_same_call_twice_is_one_row(engine: Engine) -> None:
-    repository = Repository(engine)
+    repository = Bookings(engine)
     assert repository.book("call", "L1", TEN) == booked()
     assert repository.book("call", "L1", TEN) == booked()
     assert len(rows(engine)) == 1
@@ -145,14 +160,14 @@ def test_the_same_call_twice_is_one_row(engine: Engine) -> None:
 def test_a_repeat_returns_the_first_booking_whatever_it_asks_for(
     lawyer: str, start: datetime, engine: Engine
 ) -> None:
-    repository = Repository(engine)
+    repository = Bookings(engine)
     repository.book("call", "L1", TEN)
     assert repository.book("call", lawyer, start) == booked()
     assert rows(engine) == [("call", "L1")]
 
 
 def test_a_taken_slot_is_taken(engine: Engine) -> None:
-    repository = Repository(engine)
+    repository = Bookings(engine)
     repository.book("one", "L1", TEN)
     assert repository.book("two", "L1", TEN) == TAKEN
     assert repository.book("two", "L1", ELEVEN) == booked(start=ELEVEN)
@@ -161,15 +176,15 @@ def test_a_taken_slot_is_taken(engine: Engine) -> None:
 @pytest.mark.parametrize("hour", [9, 9.5])
 def test_over_a_calendar_entry_is_refused(hour: float, engine: Engine) -> None:
     start = datetime(2026, 11, 2, int(hour), 30 if hour % 1 else 0)
-    assert Repository(engine).book("call", "L1", start) == TAKEN
+    assert Bookings(engine).book("call", "L1", start) == TAKEN
     assert rows(engine) == []
 
 
 def test_next_to_a_calendar_entry_is_booked(engine: Engine) -> None:
-    assert Repository(engine).book("call", "L1", TEN) == booked()
+    assert Bookings(engine).book("call", "L1", TEN) == booked()
     # Another lawyer's entry does not count.
     nine = datetime(2026, 11, 2, 9)
-    assert Repository(engine).book("other", "L2", nine) == booked("L2", nine)
+    assert Bookings(engine).book("other", "L2", nine) == booked("L2", nine)
 
 
 @pytest.mark.parametrize(
@@ -184,12 +199,12 @@ def test_next_to_a_calendar_entry_is_booked(engine: Engine) -> None:
     ],
 )
 def test_what_is_not_a_real_slot_is_refused(lawyer: str, start: datetime, engine: Engine) -> None:
-    assert Repository(engine).book("call", lawyer, start) == TAKEN
+    assert Bookings(engine).book("call", lawyer, start) == TAKEN
     assert rows(engine) == []
 
 
 def test_a_booking_makes_the_lawyer_busy(engine: Engine) -> None:
-    repository = Repository(engine)
+    repository = Bookings(engine)
     repository.book("call", "L1", TEN)
     assert repository.calendar().bookings == {"L1": (TEN,)}
 

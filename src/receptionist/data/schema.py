@@ -24,7 +24,7 @@ from sqlalchemy import (
     event,
 )
 
-from receptionist.domain.model import Area, PartyKind, PartyRole, Side, Topic
+from receptionist.domain.model import Area, Outcome, PartyKind, PartyRole, Reason, Side, Topic
 
 
 class Source(StrEnum):
@@ -127,8 +127,22 @@ handoffs = Table(
     Column("reason", String, nullable=False),
 )
 
+# One row per call. `lawyer_id` for connect and book, `start` for book.
+outcomes = Table(
+    "outcomes",
+    metadata,
+    Column("id", Integer, primary_key=True),
+    Column("call_id", String, nullable=False),
+    Column("at", DateTime, nullable=False),
+    Column("outcome", _enum(Outcome), nullable=False),
+    Column("reason", _enum(Reason), nullable=False),
+    Column("lawyer_id", ForeignKey("lawyers.lawyer_id")),
+    Column("start", DateTime),
+    UniqueConstraint("call_id", name="uq_outcomes_call"),
+)
+
 # What calls produce. Loading the files again must not lose it.
-CALL_TABLES = (bookings, events, handoffs)
+CALL_TABLES = (bookings, events, handoffs, outcomes)
 
 
 def open_engine(database: Path) -> Engine:
