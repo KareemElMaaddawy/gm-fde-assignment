@@ -86,8 +86,8 @@ def name_unclear(attempts: Sequence[str]) -> bool:
 def is_public_body(name: str) -> bool:
     if has_legal_suffix(name):
         return False
-    text = " ".join(words(name))
-    return text in _CROWN or _PUBLIC_BODY.match(text) is not None
+    parts = words(name)
+    return _is_crown(parts) or _PUBLIC_BODY.match(" ".join(parts)) is not None
 
 
 def party_kind(name: str, company_endings: Set[str]) -> PartyKind:
@@ -121,11 +121,17 @@ def close(said: str | Words, name: StoredName, limits: Limits, *, partial: bool)
         return False
     if name.kind is PartyKind.PERSON:
         return _close_person(a, b, limits)
+    if _is_crown(a) and _is_crown(b):
+        return True
     return _close_company(a, b, limits) or (partial and _partial_company(a, b, limits))
 
 
 def _as_words(name: str | Words) -> Words:
     return words(name) if isinstance(name, str) else name
+
+
+def _is_crown(name: Words) -> bool:
+    return " ".join(name) in _CROWN
 
 
 def _ratio(a: str, b: str) -> float:

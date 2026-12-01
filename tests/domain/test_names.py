@@ -204,6 +204,11 @@ def test_not_public_bodies(name: str) -> None:
     assert not is_public_body(name)
 
 
+def test_the_crown_is_one_party_under_every_alias() -> None:
+    assert is_close("the Crown", "His Majesty the King", PUBLIC, partial=False)
+    assert not is_close("Crown Foods", "His Majesty the King", PUBLIC)
+
+
 ENDINGS = frozenset({"foods", "developments"})
 
 

@@ -1,7 +1,8 @@
 """The words the rules are written in. No I/O, and nothing from the rest of the project."""
 
+from collections.abc import Mapping
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime
 from enum import StrEnum
 
 type Words = tuple[str, ...]
@@ -249,3 +250,106 @@ class VerifiedClient:
 class ConflictResult:
     gate: Gate
     kind: ConflictKind | None = None
+
+
+# Matters
+
+
+@dataclass(frozen=True, slots=True)
+class OwnMatter:
+    """One matter of a verified client."""
+
+    lawyer_id: str
+    area: Area | None
+    side: Side | None
+    topic: Topic
+    is_open: bool
+    opened: date
+    parties: tuple[StoredName, ...]
+
+
+class MatterStatus(StrEnum):
+    FOUND = "found"
+    NEW_PROBLEM = "new_problem"
+    UNCLEAR = "unclear"
+
+
+@dataclass(frozen=True, slots=True)
+class MatterChoice:
+    status: MatterStatus
+    matter: OwnMatter | None = None
+
+
+# Time. Everything is naive Toronto time, as in the files.
+
+
+@dataclass(frozen=True, slots=True)
+class Interval:
+    start: datetime
+    end: datetime
+
+
+@dataclass(frozen=True, slots=True)
+class Calendar:
+    first: date
+    last: date
+    entries: Mapping[str, tuple[Interval, ...]]
+    bookings: Mapping[str, tuple[datetime, ...]]
+
+
+# Lawyers
+
+
+@dataclass(frozen=True, slots=True)
+class PastMatter:
+    """What a lawyer's history says about them. No client, no parties."""
+
+    area: Area | None
+    side: Side | None
+    topic: Topic
+    opened: date
+
+
+@dataclass(frozen=True, slots=True)
+class Lawyer:
+    lawyer_id: str
+    areas: frozenset[Area]
+    active: bool
+    accepting: bool
+    matters: tuple[PastMatter, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class Need:
+    area: Area
+    side: Side | None
+    topic: Topic
+    # The client's own lawyer on this matter, who need not be taking new clients.
+    own_lawyer: str | None = None
+    not_before: datetime | None = None
+
+
+class Dropped(StrEnum):
+    INACTIVE = "inactive"
+    WRONG_AREA = "wrong_area"
+    WRONG_SIDE = "wrong_side"
+    NOT_ACCEPTING = "not_accepting"
+
+
+@dataclass(frozen=True, slots=True)
+class Candidate:
+    lawyer_id: str
+    recent_on_topic: int
+    earliest: datetime | None
+
+
+@dataclass(frozen=True, slots=True)
+class Ranked:
+    candidates: tuple[Candidate, ...]
+    dropped: Mapping[str, Dropped]
+
+
+@dataclass(frozen=True, slots=True)
+class Slot:
+    lawyer_id: str
+    start: datetime
