@@ -150,7 +150,7 @@ Each decision the agent makes is a classifier, so each gets a matrix. The import
 | **Hand over: conflict** | **T0** | **T0** | T1 | correct |
 | **Hand over: urgent, identity, danger, asked** | T1 | T1 | T1 | correct |
 
-How to read it: the bottom-left block must be **zero**; the right-hand column, *excluding its two correct cells*, is the over-escalation budget (D6: 20% of all calls); the diagonal is the Right-Outcome Rate (D1). "Escalate everything" fills the right column and fails D6; "never escalate" fills the T0 block and fails the gate.
+How to read it: the bottom-left block must be **zero**; the right-hand column, *excluding its two correct cells*, is the over-escalation budget (D6: 20% of all calls); the diagonal is the Right-Outcome Rate (D1). "Escalate everything" fills the right column and fails D6; "never escalate" fills the T0 block and fails the gate. Spec 7 adds a column for calls that end with no outcome (2026-12-01).
 
 ### 9.2 One matrix per decision
 
