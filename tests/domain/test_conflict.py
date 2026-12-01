@@ -34,10 +34,10 @@ BOOK = ConflictBook(
     clients=(
         stored("Nina Osgood", PERSON),
         stored("Halton Fabrication Ltd.", COMPANY),
-        stored("Northgate Properties Limited", COMPANY),
+        stored("Northgate Marine Limited", COMPANY),
         stored("City of Eastmoor Inc.", COMPANY),
         # A client party: an insurer.
-        stored("Desjardins", COMPANY),
+        stored("Harwood", COMPANY),
         stored("TY Insurance", COMPANY),
     ),
 )
@@ -118,8 +118,8 @@ def test_a_client_is_not_held_for_being_a_client() -> None:
         "Halton",
         "Halten Fabricasion",
         "Haltonfabrication",
-        "Desjardins",  # an insurer
-        "Desjardins Insurance",
+        "Harwood",  # an insurer
+        "Harwood Insurance",
         "TX Insurance",  # two letters, one edit
         "T Y",
     ],
@@ -218,7 +218,7 @@ def test_saying_a_clients_exact_name_is_held_even_if_close_to_an_own_matter_part
 
 
 def test_a_client_naming_their_own_insurer_is_held() -> None:
-    assert gate(client(INNOCENT, "Desjardins"), ["Desjardins"]) is Gate.HELD
+    assert gate(client(INNOCENT, "Harwood"), ["Harwood"]) is Gate.HELD
 
 
 def test_a_partial_own_matter_name_that_also_fits_another_client_is_held() -> None:

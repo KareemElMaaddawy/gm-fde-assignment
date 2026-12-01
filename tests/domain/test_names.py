@@ -50,7 +50,7 @@ def test_not_a_full_name(name: str) -> None:
 def test_full_names() -> None:
     assert full_name("Mrs. Priya Raghunathan") == PersonName("priya", "raghunathan")
     assert full_name("Priya Anne Raghunathan") == PersonName("priya", "raghunathan")
-    assert full_name("Maria Ho") == PersonName("maria", "ho")
+    assert full_name("Petra Ho") == PersonName("petra", "ho")
 
 
 def test_one_unclear_attempt_does_not_hand_over_and_two_do() -> None:
@@ -67,8 +67,8 @@ def is_close(said: str, name: str, kind: PartyKind = COMPANY, *, partial: bool =
 
 
 def test_person_at_the_threshold_and_just_below() -> None:
-    assert is_close("Mel Wu", "Mei Wu", PERSON)  # 4 of 5 letters: exactly 0.80
-    assert not is_close("Mel Wo", "Mei Wu", PERSON)
+    assert is_close("Mel Vu", "Mei Vu", PERSON)  # 4 of 5 letters: exactly 0.80
+    assert not is_close("Mel Vo", "Mei Vu", PERSON)
 
 
 def test_person_in_either_order() -> None:
@@ -95,7 +95,7 @@ def test_whole_name_still_counts_with_three_words() -> None:
 @pytest.mark.parametrize(
     ("said", "name"),
     # One letter away from a longer list of titles and legal suffixes, which would drop the word.
-    [("Madam Quince", "Adam Quince"), ("Julia Ltee", "Julia Lee"), ("Mei Lp", "Mei Lo")],
+    [("Madam Quince", "Adam Quince"), ("Petra Ltee", "Petra Lee"), ("Mei Lp", "Mei Lo")],
 )
 def test_an_error_that_looks_like_a_title_or_suffix_is_still_close(said: str, name: str) -> None:
     assert is_close(said, name, PERSON)
@@ -141,7 +141,7 @@ def test_companies_not_close_without_a_partial_name(said: str, name: str) -> Non
         ("North Gate", "Northgate Developments Inc."),
         ("T Y", "TY Insurance"),
         ("Northgate Developments Group", "Northgate Developments"),
-        ("Desjardine Insurance", "Desjardins"),
+        ("Harwoud Insurance", "Harwood"),
     ],
 )
 def test_partial_names(said: str, name: str) -> None:
@@ -164,7 +164,7 @@ def test_same_ignores_suffix_title_case_and_spaces_only() -> None:
     assert same("the acme foods LTD.", acme)
     assert not same("Acme Food", acme)
     # A middle word is only a middle name for a person.
-    assert not same("Cedar Foods", stored("Cedar Grove Foods", COMPANY))
+    assert not same("Cedar Foods", stored("Cedar Hollow Foods", COMPANY))
 
 
 @pytest.mark.parametrize(
