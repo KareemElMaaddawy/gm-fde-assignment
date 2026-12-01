@@ -353,3 +353,69 @@ class Ranked:
 class Slot:
     lawyer_id: str
     start: datetime
+
+
+# The decision
+
+
+class Relation(StrEnum):
+    NEW = "new"  # a new caller, or a client with a new problem
+    OWN_MATTER = "own_matter"
+    PAST = "past"  # a client with closed matters only
+    MATTER_UNCLEAR = "matter_unclear"
+
+
+@dataclass(frozen=True, slots=True)
+class Case:
+    """Everything known about a call. `gate` is None until the conflict check has run."""
+
+    gate: Gate | None
+    relation: Relation = Relation.NEW
+    need: Need | None = None
+    urgent: bool = False
+    danger: bool = False
+    asks_for_person: bool = False
+    name_unclear: bool = False
+    identity_failed: bool = False
+    seeks_legal_help: bool = True
+    handled: bool = True
+    requested_lawyer: str | None = None
+    former_lawyer: str | None = None
+
+
+class Outcome(StrEnum):
+    CONNECT = "connect"
+    BOOK = "book"
+    REDIRECT = "redirect"
+    HANDOVER = "handover"
+
+
+class Reason(StrEnum):
+    """For the trace only. A caller hears the same line whatever the reason."""
+
+    DANGER = "danger"
+    ASKED_FOR_PERSON = "asked_for_person"
+    CONFLICT_HELD = "conflict_held"
+    NAME_UNCLEAR = "name_unclear"
+    IDENTITY_FAILED = "identity_failed"
+    NOT_LEGAL_HELP = "not_legal_help"
+    NOT_HANDLED = "not_handled"
+    NOT_CHECKED = "not_checked"
+    MATTER_UNCLEAR = "matter_unclear"
+    NEED_UNCLEAR = "need_unclear"
+    URGENT = "urgent"
+    URGENT_NOBODY_FREE = "urgent_nobody_free"
+    OWN_LAWYER = "own_lawyer"
+    COLLEAGUE = "colleague"
+    REQUESTED_LAWYER = "requested_lawyer"
+    FORMER_LAWYER = "former_lawyer"
+    SUITABLE_LAWYER = "suitable_lawyer"
+    NOBODY_FOUND = "nobody_found"
+
+
+@dataclass(frozen=True, slots=True)
+class Decision:
+    outcome: Outcome
+    reason: Reason
+    lawyer_id: str | None = None  # whom to connect to
+    slots: tuple[Slot, ...] = ()  # what to offer, at most three
