@@ -61,20 +61,68 @@ A10 passes when measured; a miss follows spec 3.3, one rerun per step. It exclud
 
 ## Report (implementer)
 
-**Status:** DONE, PARTIAL or BLOCKED
+**Status:** PARTIAL. Everything is built and A2-A11 pass. A1 needs the user.
 
 | ID | pass, fail or not run | Command | Last lines of output, verbatim |
 |---|---|---|---|
-| A1 | | | |
+| A1 | **not run** (human) | Steps in the plan | A scripted caller in a real room stood in for the browser, see below |
+| A2 | pass | `uv run pytest -q tests/agent/test_guard.py` | `4 passed, 1 xfailed in 0.86s` |
+| A3 | pass | `uv run pytest -q tests/agent/test_repair.py` | `3 passed, 2 xfailed in 0.81s` |
+| A4 | pass | `uv run pytest -q tests/agent/test_writes.py` | `2 passed, 2 xfailed in 2.98s` |
+| A5 | pass | `uv run pytest -q tests/voice/test_heard.py` | `4 passed in 25.44s`. Flaky until fixed, see below |
+| A6 | pass | `uv run pytest -q tests/agent/test_technical_line.py` | `7 passed, 3 xfailed in 19.89s` |
+| A7 | pass | `uv run pytest -q -s -m live tests/agent/test_model_live.py` | `2 passed in 2.04s` (`low` and `none`) |
+| A8 | pass | `uv run pytest -q -s -m live tests/voice/test_stt_live.py` | `INTERIM_TRANSCRIPT ' Hello, I would like to speak with somebody'` ... `1 passed in 6.88s` |
+| A9 | pass | `uv run pytest -q -s -m live tests/voice/test_tts_live.py` | `content_type=['audio/mpeg'] first_audio=0.36s audio=2.09s rms=5890` `1 passed in 1.19s` |
+| A10 | pass, second run | `uv run pytest -q -s -m live tests/voice/test_latency_live.py` | `2 passed in 243.41s (0:04:03)`, numbers below |
+| A11 | pass | `uv run pytest -q tests/voice/test_preemptive.py` | `1 passed, 1 xfailed in 8.10s` |
 
-**Standing checks** (output, not claims): format, lint, types, unit tests
-**Changed:** file | why
-**Deviations from plan or spec:** what | why. "None" if none
+No approved fallback was needed. Every xfail is a strict mutant.
+
+**A10, median seconds against 2.5 s**, 11 tool-free turns per effort. The tool row is 2 turns, so indicative only.
+
+| | `low` | `none` |
+|---|---|---|
+| **End of speech to first audio, no tool** | **2.27** (2.03-2.52) | **2.06** (1.89-2.98) |
+| of which: end of turn / model / speech | 0.88 / 1.04 / 0.31 | 0.88 / 0.76 / 0.34 |
+| With the 3 s tool | 6.42 | 5.63 |
+
+A tool turn needs two model calls. Subtracting the 3 s tool leaves about 3.4 s at `low` and 2.6 s at `none` (arithmetic, not a measurement), so **real tool turns may miss 2.5 s**.
+
+**The first A10 run was discarded.** It passed and printed 5.83 s and 6.29 s, but it sorted turns by what was said. The model had called `lookup` on most "tool-free" turns. The harness now sorts by the tools that ran, and requires both kinds. Two inputs also changed before the rerun: the stub prompt now limits `lookup` to explicit requests, and "Hello, can you hear me?" became "Can you hear me?", because its pause split it into two turns. So the fall from 5.83 s is mostly the tool no longer being called, not a speed-up.
+
+**A5 failed once in a full run**, then in 5 of 25 repeats. Always the extra "no audio played" assertion, never `heard`. It was read late and raced with the second reply's own audio. Read as the second run starts, 0 of 40 fail, and a `heard`-on-speak mutation still fails two tests.
+
+**Scripted caller, real LiveKit, worker, page server and providers** (a throwaway script, not in the repo): greeting, reply, slow lookup without the secret, and a normal answer after talking over the tool. A talked-over reply stopped in 0.88, 0.91 and 0.89 s. Not covered: a browser, a microphone, echo.
+
+**Standing checks** (output, not claims):
+- format: `39 files left unchanged` · lint: `All checks passed!` · types: `Success: no issues found in 18 source files`
+- unit tests, three runs after the A5 fix: `36 passed, 6 deselected, 9 xfailed` in 64.01 s, 57.15 s and 59.56 s
+
+**Changed:** `settings.py` · `agent/` model, lines, context, guard, repair, writes, stub · `voice/` providers, session, worker, `__main__` · `web/` app, `__main__`, page · `tests/` mirrors them · `.env.example` (`LANGFUSE_BASE_URL`)
+**Deviations from plan or spec:**
+- `CallContext` also holds `call_id`, which `save_note` needs.
+- `build_stub_agent` takes optional `middleware` and `tools`, for the mutants only.
+- `on_item` is a method of `TurnRecorder`, because it keeps the caller's timings until the reply arrives.
+- `build_stt` passes its VAD explicitly (the plugin default, made visible).
 **Decisions made where the plan was silent:**
+- `ModelRetryMiddleware` waits 0.25 s without jitter, so two 8 s requests fit in 20 s. `on_failure` returns the technical line itself.
+- LiveKit's own LLM retry is 0: a retry there would run the whole graph again.
+- The backstop logs an exception's type only, since a tool error can quote records.
+- `record=False`, the worker's HTTP server is on loopback, and the CDN script carries an integrity hash (the unminified file: jsDelivr warns against hashing the generated `.min.js`).
+- Two tests beyond the plan: a dripping response, which a read timeout never catches, and A3 repeated through a real `AgentSession`.
 **Not verified:**
+- A1: browser, microphone, echo with warm-up off.
+- Whether effort `low` makes the model reason: A7 reported `reasoning: 0` tokens for both efforts. The request is accepted.
+- Speech failing: if TTS is down, the technical line cannot be spoken either.
+- The OpenAI share of the cost (transcription). OpenRouter usage was about $0.17 of the $1 cap.
 **Found but not fixed:**
-**Evals:** before -> after, tier-0 count (from iteration 3)
-**Next agent needs to know:**
+- LiveKit's 8 s limit is a read timeout. A server that drips bytes is cut by the 20 s run limit instead.
+- `livekit-server --dev` binds signalling to loopback but its media port, 7881, to all interfaces. Adding `--bind` was not tested.
+- `python -m receptionist.voice dev` works but LiveKit deprecates that CLI in favour of `lk`, which is not installed.
+- A turn that LiveKit splits in two can lose the caller's timings from its JSON line.
+**Evals:** not applicable before iteration 3
+**Next agent needs to know:** judge latency on tool turns, which is what a real call is. `tests/agent/fakes.py` (scripted model, `history_errors`) and `tests/voice/fakes.py` (a full session driven by the test) are meant for reuse. The unit suite takes about a minute, 16 s of it the real-limit hang test.
 
 ## Verdict (verifier)
 
