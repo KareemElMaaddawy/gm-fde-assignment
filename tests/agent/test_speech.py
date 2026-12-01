@@ -504,7 +504,7 @@ FINE = [
     Says("We're open 24/7 for messages."),
     Says("Please call 911 if you are in danger."),
     Says("Is it about a Will?"),
-    Says("Is it the City of Toronto?"),
+    Says("Is it the City itself?"),
     # What a tool returned, in every form.
     *[
         Says(text, returned=(NOON,))
