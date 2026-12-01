@@ -92,6 +92,15 @@ def test_whole_name_still_counts_with_three_words() -> None:
     assert is_close("Mei Alexandra Lo", "Mai Alexandra La", PERSON)
 
 
+@pytest.mark.parametrize(
+    ("said", "name"),
+    # One letter away from a longer list of titles and legal suffixes, which would drop the word.
+    [("Madam Quince", "Adam Quince"), ("Julia Ltee", "Julia Lee"), ("Mei Lp", "Mei Lo")],
+)
+def test_an_error_that_looks_like_a_title_or_suffix_is_still_close(said: str, name: str) -> None:
+    assert is_close(said, name, PERSON)
+
+
 def test_people_have_no_partial_match() -> None:
     assert not is_close("Zoe", "Zoe Marlowe", PERSON)
 
@@ -182,6 +191,7 @@ def test_public_bodies(name: str) -> None:
     [
         "City of Westhaven Inc.",
         "Town of Westhaven Holdings Ltd.",
+        "City of Westhaven Holdings LP",
         "City Plumbing",
         "City of",
         "Crown Foods",

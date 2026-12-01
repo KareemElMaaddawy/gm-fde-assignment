@@ -11,11 +11,14 @@ from receptionist.domain.model import Limits, PartyKind, PersonName, StoredName,
 
 ATTEMPTS = 2
 
-_TITLES = frozenset({"mr", "mrs", "ms", "miss", "mx", "dr", "prof", "professor", "sir", "madam"})
-_GENERATIONS = frozenset({"jr", "sr", "junior", "senior"})
+# Dropped when comparing, so these lists stay short: a misheard "Adam" must not become a title.
+_TITLES = frozenset({"mr", "mrs", "ms", "miss", "mx", "dr", "prof"})
+_GENERATIONS = frozenset({"jr", "sr"})
 _LEGAL_SUFFIXES = frozenset(
-    "inc incorporated ltd limited ltee corp corporation llp llc lp ulc".split()
+    {"inc", "incorporated", "ltd", "limited", "corp", "corporation", "llp", "llc"}
 )
+# These show that a name is a company, but are too close to real surnames to drop.
+_MORE_SUFFIXES = frozenset({"co", "company", "lp", "ltee", "ulc"})
 # Letters that Unicode does not decompose into a letter and an accent.
 _PLAIN = str.maketrans({"ł": "l", "ø": "o", "đ": "d", "ı": "i", "ß": "ss", "æ": "ae", "œ": "oe"})
 
@@ -65,7 +68,7 @@ def stored(name: str, kind: PartyKind) -> StoredName:
 
 def has_legal_suffix(name: str) -> bool:
     tokens = _tokens(name)
-    return bool(tokens) and tokens[-1] in _LEGAL_SUFFIXES
+    return bool(tokens) and tokens[-1] in _LEGAL_SUFFIXES | _MORE_SUFFIXES
 
 
 def full_name(name: str) -> PersonName | None:

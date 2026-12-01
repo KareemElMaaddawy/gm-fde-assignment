@@ -1,6 +1,7 @@
 """The words the rules are written in. No I/O, and nothing from the rest of the project."""
 
 from dataclasses import dataclass
+from datetime import date
 from enum import StrEnum
 
 type Words = tuple[str, ...]
@@ -153,3 +154,98 @@ class StoredName:
 
     words: Words
     kind: PartyKind
+
+
+# Identity
+
+
+class Match(StrEnum):
+    MATCHED = "matched"
+    AMBIGUOUS = "ambiguous"
+    NONE = "none"
+
+
+@dataclass(frozen=True, slots=True)
+class IndividualClaim:
+    name: str
+    date_of_birth: date
+
+
+@dataclass(frozen=True, slots=True)
+class CompanyClaim:
+    name: str
+    contact: str
+    phone: str
+
+
+@dataclass(frozen=True, slots=True)
+class NewClaim:
+    name: str
+
+
+type Claim = IndividualClaim | CompanyClaim | NewClaim
+
+
+@dataclass(frozen=True, slots=True)
+class ClientRecord:
+    client_id: str
+    name: StoredName
+    phone: str
+    date_of_birth: date | None = None
+    contact: StoredName | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class Identity:
+    match: Match
+    client_id: str | None = None
+    # Someone who says they are a client and did not match. A new caller never fails.
+    failed: bool = False
+
+
+# Conflict
+
+
+class Gate(StrEnum):
+    CLEAR = "clear"
+    HELD = "held"
+
+
+class ConflictKind(StrEnum):
+    """For the trace only, never returned to the model."""
+
+    CALLER_IS_ADVERSE = "caller_is_adverse"
+    OTHER_IS_CLIENT = "other_is_client"
+    NEAR_CALLER = "near_caller"
+    NEAR_OTHER = "near_other"
+    UNREADABLE = "unreadable"
+
+
+@dataclass(frozen=True, slots=True)
+class ConflictBook:
+    """Every name to compare with, from open and closed matters."""
+
+    adverse: tuple[StoredName, ...]
+    # Clients, and client parties such as an insurer.
+    clients: tuple[StoredName, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class Caller:
+    """An unverified caller: the names they gave, their own and their company's if any."""
+
+    names: tuple[str, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class VerifiedClient:
+    """A caller identity matched: the name on file and every party on their own matters."""
+
+    name: StoredName
+    own_parties: tuple[StoredName, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class ConflictResult:
+    gate: Gate
+    kind: ConflictKind | None = None
