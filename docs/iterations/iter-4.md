@@ -105,4 +105,60 @@ A9 is a few spoken calls, estimated from iteration 0's prices at under $0.50, no
 
 ## Report (implementer)
 
+**Status: PARTIAL.** A1-A8 pass. **A9 and A10 were not run on untouched code.** The user made calls, said that it works for the most part and that latency can be an issue, and asked for the commit and merge, 2026-12-01. **No verifier has run**, so the Verdict is empty and every result here is the implementer's own.
+
+A1-A8 and the standing checks ran in a fresh clone of `2c9c0f1` (the last code commit) with its own venv and `node_modules`, no `.env`, and a copy of `data/raw`.
+
+| ID | pass, fail or not run | Command | Last lines of output, verbatim |
+|---|---|---|---|
+| A1 | pass | `uv run pytest -q tests/voice/test_real_agent.py` | `2 passed, 1 xfailed in 24.06s` |
+| A2 | pass | `uv run pytest -q tests/voice/test_silence.py` | `9 passed, 3 xfailed in 55.31s` |
+| A3 | pass | `uv run pytest -q tests/voice/test_record.py` | `9 passed, 1 xfailed in 21.16s` |
+| A4 | pass, two gaps below | `uv run pytest -q tests/web/test_calls.py tests/data/test_calls.py` | `16 passed, 1 xfailed in 3.24s` |
+| A5 | pass | `uv run pytest -q tests/web/test_app.py` | `9 passed in 0.36s` |
+| A6 | pass | `uv run pytest -q tests/agent/test_open_firm.py` | `17 passed, 2 xfailed in 0.74s` |
+| A7 | pass | `npm --prefix frontend test && uv run pytest -q tests/web/test_labels.py` | `Tests  52 passed (52)` · `13 passed in 0.02s` |
+| A8 | pass | `npm --prefix frontend ci && npm --prefix frontend run build` | `added 70 packages, and audited 71 packages in 1s` · `built in 444ms` |
+| A9 | **not run** as written | the user | Calls were made, but **during the implementer's mutation run**, which rewrites source files. What was heard may come from altered code |
+| A10 | **not run** on untouched code | a query on `events`, below | `all n=16 median=6.15 min=3.94 max=11.89 over 2.5s: 16` |
+
+**Standing checks** (same clone): `139 files already formatted` · `All checks passed!` · `Success: no issues found in 51 source files` · `2018 passed, 8 deselected, 179 xfailed, 2 warnings in 276.73s (0:04:36)`. Baseline: `1945 passed, 8 deselected, 171 xfailed`. These ran on the last commit only, not on each commit.
+
+**The user's calls**, read from the database: `call-18fefeca` booked a suitable lawyer, with one reply cut off. `call-a7bea8a9` was handed over, conflict held. `call-e3be7163` and `call-b092bf28` ended before the caller said anything. Redirect, a silence handover, the failure messages and reopening a call were not covered by them.
+
+**A10, provisional.** `e2e_latency` in `played`, for replies that have one. Tool turns, with an event of a tool between `said` and `spoken`: `n=6 median=7.23 min=3.94 max=11.89`. Others: `n=10 median=5.72 min=4.42 max=8.25`. A refused tool leaves no event, so the others may hold tools too. **All 16 miss 2.5 s.** The machine was loaded by the mutation run, so the numbers are probably high; iteration 0 measured 2.27 s without a tool, with the stub. Only the total is stored, so the slow part is not known. Effort `none` was asked about and declined for now: nothing was switched. It is I21. The query was a throwaway script; the calls are in `data/receptionist.db`, which `ingest --reset` deletes.
+
+**One-line mutations:** 63 written, 62 applied (one did not match its text), 57 caught. **5 survived, and no test was added**, because the user asked for no changes and then for the merge:
+1. `data/calls.py`, `where(h.call_id == call_id)` on the handoff: one call could show another's reason. **The first to close.**
+2. `data/calls.py`, `if event.kind == "decision"`: other kinds could be searched for lawyers.
+3. `voice/silence.py`, half of the check before the question. The log does not say which half; probably `user_state != "away"`.
+4. `voice/silence.py`, the timer restart after an error.
+5. `voice/record.py`, `shielded`: the write is already in a task of its own, so it may be redundant.
+
+**Extra check, in a real browser** (throwaway scripts, no provider): headless Chrome, a real LiveKit server and room, the real agent with a scripted model and fake speech. It covers F6: agent state and audio were seen. An offer talked over was not booked, was offered again and was booked once. The record read the same after hang-up and when reopened. The silence question came in a real room. All four failures were shown. **Not covered:** a real microphone, real speech, echo.
+
+**Bugs this found, fixed:** a blocked microphone was reported as LiveKit not answering, because ending the call made the connection fail too and the second error replaced the first (test first, `firstOnly`). `answer_call` read the database on the event loop (seen in the worker's log, no test).
+
+**Changed:** `domain/model.py`, `agent/lines.py`, `agent/firm.py`, `cli.py` · `voice/` (`record` and `silence` new) · `data/calls.py` · `web/` · `frontend/` · `README.md`, `.gitignore`, `docs/improvements.md` (I21) · tests. No prompt, tool, guard, model, threshold or rule changed.
+
+**Deviations from plan or spec:**
+- **An existing test was edited besides the one that goes:** the passthrough mutant in `test_technical_line.py` takes the backstop's new third argument. Its assertion is unchanged.
+- `@livekit/components-styles` (F7) is not installed: it was not needed. `react-dom` and the React types are, and were not in F7. `plugin-react` is 6.3.0.
+- Files not in the plan: `frontend/src/main.tsx`, `frontend/src/recorded.json` (recorded from the invented firm), `tests/voice/test_worker.py`, `tests/voice/conftest.py`.
+- `src/receptionist/web/app.py` and `voice/worker.py` gained `main()`, so A6 can run them.
+
+**Decisions made where the plan was silent:**
+- `played` is `{in_full, latency}`. Recorder writes land in the order asked for.
+- If handling a silence fails, the type is logged and the timer restarts.
+- An agent that is lost in mid-call for 15 s counts as nobody answering.
+- The page keeps the first failure only, and none after the call is over.
+
+**Not verified:** A9 and A10 on untouched code · echo on laptop speakers and "Northgate" as speech to text hears it · browsers other than Chrome · a handoff shown for the right call (gap 1) · each commit on its own.
+
+**Found but not fixed:** I21 and the five gaps. The build warns of one 832 kB file, which does not matter on loopback.
+
+**Evals:** not rerun, as planned.
+
+**Next agent needs to know:** live cost was never measured: the implementer called no provider, and the user's calls are not counted. Rerun A9 and A10 with nothing else running. Do not mutate source while anyone is calling.
+
 ## Verdict (verifier)
