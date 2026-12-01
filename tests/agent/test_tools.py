@@ -312,6 +312,29 @@ async def test_a_topic_or_side_that_does_not_fit_is_asked_about(
     assert talk.outcome is None
 
 
+async def test_a_past_client_is_asked_about_a_topic_that_does_not_fit_too(talk: Talk) -> None:
+    petra = use("identify_caller", kind="individual", name="Petra Quill", dob="1991-09-30")
+    wrong = find(Area.FAMILY, Topic.DISMISSAL)
+    assert await talk.say("I'm Petra Quill", petra, check(), wrong, GO_ON) == GO_ON
+    assert last(talk)["missing"].startswith("topic")
+
+
+async def test_not_before_counts_on_an_own_matter(talk: Talk) -> None:
+    later = find_family(not_before="2026-11-02T15:00:00")
+    await talk.say("I'm Zoe Marlowe", zoe(), check("Ivor Marlowe"), later, GO_ON)
+    assert last(talk)["options"][0]["time"] == "3:00 PM"
+
+
+async def test_a_past_client_gets_the_lawyer_of_the_newest_matter(talk: Talk) -> None:
+    older = another_matter() | {"client_id": "C005", "lawyer_id": "L002", "is_open": False}
+    older |= {"opened": datetime(2020, 1, 6).date()}
+    with talk.engine.begin() as connection:
+        connection.execute(schema.matters.insert(), older)
+    petra = use("identify_caller", kind="individual", name="Petra Quill", dob="1991-09-30")
+    await talk.say("I'm Petra Quill", petra, check(), find_fired(), GO_ON)
+    assert {o["lawyer"] for o in last(talk)["options"]} == {"Grace Holloway"}
+
+
 async def test_a_side_where_there_is_none_is_ignored(talk: Talk) -> None:
     await new(talk, find(Area.FAMILY, Topic.DIVORCE, EMPLOYEE), GO_ON)
     assert last(talk)["result"] == "slots"

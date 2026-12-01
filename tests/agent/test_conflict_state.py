@@ -130,6 +130,25 @@ async def test_a_name_given_without_a_birth_date_is_checked_too(talk: Talk) -> N
     assert talk.outcome == ("handover", "conflict_held")
 
 
+async def test_a_company_name_given_with_a_failed_try_is_checked_too(talk: Talk) -> None:
+    """Northwind is adverse."""
+    given = {"name": "Northwind", "contact": "Rupert Ashdown", "phone": "416-555-0199"}
+    claim = use("identify_caller", kind="company", **given)
+    await talk.say("I'm Rupert Ashdown of Northwind", claim, "And?")
+    await talk.say("I'm new", new_caller("Rupert Ashdown"), check(), "And?")
+    assert talk.outcome == ("handover", "conflict_held")
+
+
+async def test_a_matched_client_who_changes_is_no_longer_matched(talk: Talk) -> None:
+    """A new claim without its birth date must not be checked as the client before it."""
+    await talk.say("I'm Zoe Marlowe", zoe(), "And?")
+    claim = use("identify_caller", kind="individual", name="Petra Quill")
+    await talk.say("I mean Petra Quill", claim, check(), "And?")
+    assert talk.state["client_id"] is None
+    assert "identify_caller" in talk.results[-1]
+    assert gate(talk) is None
+
+
 async def test_the_nearest_caller_is_clear(talk: Talk) -> None:
     await talk.say("I'm Rupert Ashdown", new_caller("Rupert Ashdown"), "And?")
     await talk.say("I mean Quillon Xavierby", new_caller(), check(), "And?")
@@ -192,6 +211,14 @@ async def test_incomplete_again_later_is_the_second_time(talk: Talk) -> None:
     assert talk.outcome == ("handover", "other_incomplete")
 
 
+async def test_once_the_missing_name_came_the_same_check_is_still_clear(talk: Talk) -> None:
+    await new(talk, "Arun")
+    await recheck(talk, "Arun Abernathy")
+    await recheck(talk, "Arun Abernathy")
+    assert gate(talk) == "clear"
+    assert talk.outcome is None
+
+
 async def test_held_wins_over_incomplete(talk: Talk) -> None:
     await new(talk, "Arun")
     await recheck(talk, "Arun", "Zoe Marlowe")
@@ -252,6 +279,7 @@ CHANGES = {
 async def test_a_change_after_an_offer_refuses_the_booking(change: str, talk: Talk) -> None:
     option_id = await offered(talk)
     await talk.say("One more thing", *CHANGES[change], OFFER)
+    assert talk.state["heard"] == []
     assert not await booked(talk, option_id)
     assert talk.state["options"] == {}
 

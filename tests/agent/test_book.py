@@ -184,6 +184,7 @@ async def test_a_taken_slot_is_not_booked_and_confirms_nothing(talk: Talk, engin
     again = "I'm sorry, that time has gone. Shall I look again?"
     reply = await talk.say("Yes", use("book", option_id=talk.option("13:00")), again)
     assert reply == again
+    assert "opt-1" not in talk.state["options"]
     assert [row["call_id"] for row in talk.rows(schema.bookings)] == ["another call"]
     assert talk.outcome is None
 

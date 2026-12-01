@@ -78,7 +78,7 @@ class SpeechChecker:
         dangers = await writes.in_thread(repository.count_events, call_id, "danger")
         if dangers > state.get("dangers_heard", 0):
             return lines.DANGER_LINE, {"dangers": dangers}
-        if state.get("line") and state.get("at_start"):
+        if state.get("line"):
             return lines.HANDOVER_LINE, {}
         if not state.get("outcome_heard"):
             return lines.outcome_line(recorded, self._names), {}

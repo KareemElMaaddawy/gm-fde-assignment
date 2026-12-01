@@ -262,6 +262,7 @@ def test_mutant_middle_name_compared(monkeypatch: pytest.MonkeyPatch) -> None:
         "co-worker Nina Osgood",
         "coworker Nina Osgood",
         "my mother-in-law Nina Osgood",
+        "mother-in-law Nina Osgood",  # only once the hyphens are split
         "Nina Osgood's landlord",
         "former employer Acme Foods Inc.",
         "my employer Acme Foods Inc.",

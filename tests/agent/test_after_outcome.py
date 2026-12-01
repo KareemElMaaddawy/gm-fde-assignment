@@ -185,6 +185,13 @@ async def test_the_models_text_is_never_spoken_or_stored(talk: Talk) -> None:
     assert "made that up" not in str(talk.messages)
 
 
+async def test_a_reply_after_an_outcome_is_not_checked_and_hands_nothing_over(talk: Talk) -> None:
+    await booked(talk)
+    assert await talk.say("Really?", "It's C001.", "It's C001.") == GOODBYE
+    assert talk.unused == 1
+    assert handoffs(talk) == []
+
+
 async def test_an_empty_answer_still_gets_a_line(talk: Talk) -> None:
     await booked(talk)
     assert await talk.say("Really?", "") == GOODBYE
@@ -195,6 +202,12 @@ async def test_a_failing_model_still_gets_a_line(talk: Talk) -> None:
     talk.model.script = []
     broken: Any = [RuntimeError("a"), RuntimeError("b")]
     assert await talk.say("Really?", *broken) == GOODBYE
+
+
+async def test_a_person_asked_for_before_the_outcome_was_heard(talk: Talk) -> None:
+    await booked(talk, heard=False)
+    assert await talk.say("A person", hand("asked_for_person")) == HANDOVER_LINE
+    assert await talk.say("Okay", "Let me see.") == BOOKED
 
 
 async def test_the_outcome_is_read_from_the_database(talk: Talk) -> None:

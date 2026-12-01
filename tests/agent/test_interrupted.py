@@ -142,6 +142,13 @@ async def test_an_identify_that_was_cut_off_keeps_its_name(talk: Talk, slow: Slo
     assert talk.outcome == ("handover", "conflict_held")
 
 
+async def test_an_identify_that_was_cut_off_keeps_full_names_only(talk: Talk, slow: Slow) -> None:
+    slow.down("log", "identified")
+    await cut_off(talk, slow, "I'm Ivor", new_caller("Ivor"))
+    await talk.say("I'm Quillon Xavierby", new_caller(), "And?")
+    assert talk.state["names"] == ["Quillon Xavierby"]
+
+
 async def test_an_identify_that_was_cut_off_cancels_a_clear(talk: Talk, slow: Slow) -> None:
     option_id = await offered(talk)
     slow.down("client_records")
@@ -161,6 +168,22 @@ async def test_a_run_that_was_not_cut_off_cancels_nothing(talk: Talk) -> None:
     option_id = await offered(talk)
     await talk.say("Yes", use("book", option_id=option_id))
     assert talk.outcome == ("book", "suitable_lawyer")
+
+
+async def test_a_reply_cut_off_after_it_was_spoken_marks_no_earlier_offer(
+    talk: Talk, slow: Slow
+) -> None:
+    """The first offer was not heard. The run that speaks next is cut off before its state is
+    stored, and its reply is heard: that must not count for the first offer."""
+    script = [new_caller(), check(), find_will(), OFFER]
+    await talk.say("I'm Quillon Xavierby, I'd like a will", *script, heard=False)
+    option_id = talk.option("13:00")
+    slow.down("log", "spoken")
+    await cut_off(talk, slow, "Sorry?", "Are you still there?")
+    assert talk.context.spoken == "Are you still there?"
+    talk.context.played_in_full("Are you still there?")
+    await talk.say("Yes", use("book", option_id=option_id), "Shall we try again?")
+    assert talk.rows(schema.bookings) == []
 
 
 # A cut-off write happens once, and the next run hears about it.

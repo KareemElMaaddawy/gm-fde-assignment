@@ -209,6 +209,18 @@ async def test_not_for_a_client_who_failed_and_now_says_they_are_new(talk: Talk)
     assert await talk.say(ASKED, new_caller(), READ_BACK, GOOD) == GOOD
 
 
+async def test_but_their_own_name_once_a_tool_recorded_it(talk: Talk) -> None:
+    """Nothing in the sentence shows that Grace is the caller and not the lawyer."""
+    said = "so grace osgood here about a file of mine"
+    claim = use("identify_caller", kind="individual", name="Grace Osgood", dob="1980-04-18")
+    assert await talk.say(said, claim, "Thanks, Grace.") == "Thanks, Grace."
+
+
+async def test_not_their_own_name_before_that(talk: Talk) -> None:
+    said = "so grace osgood here about a file of mine"
+    assert await talk.say(said, "Thanks, Grace.", GOOD) == GOOD
+
+
 async def test_once_matched(talk: Talk) -> None:
     assert await talk.say(ASKED, zoe(), READ_BACK) == READ_BACK
 
@@ -246,6 +258,12 @@ async def claim_after_taken(talk: Talk) -> str:
 async def test_a_claim_is_blocked_when_book_answered_taken(talk: Talk) -> None:
     assert await claim_after_taken(talk) == "That time has gone. Shall I look again?"
     assert talk.outcome is None
+
+
+async def test_the_note_on_a_claim(talk: Talk) -> None:
+    await talk.say("Book it", "You're booked.", GOOD)
+    first, second = talk.model.requests
+    assert system(second).removeprefix(system(first)).strip() == guard.CLAIM_NOTE
 
 
 async def test_a_claim_without_any_tool_is_blocked(talk: Talk) -> None:

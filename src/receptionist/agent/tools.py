@@ -216,7 +216,7 @@ def _with(names: Sequence[str], more: Sequence[str]) -> list[str]:
     """The names and those of `more` that are new, compared as the rules compare them."""
     found = list(names)
     for name in more:
-        if name.strip() and words(name) not in [words(known) for known in found]:
+        if words(name) not in [words(known) for known in found]:
             found.append(name)
     return found
 

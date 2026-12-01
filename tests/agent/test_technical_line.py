@@ -281,7 +281,7 @@ async def test_after_the_call_limit_history_holds_what_was_spoken() -> None:
 async def test_after_the_call_limit_with_the_real_agent(talk: Talk) -> None:
     calls = [check() for _ in range(MODEL_CALL_LIMIT + 2)]
     assert await talk.say("hello", *calls) == TECHNICAL_LINE
-    assert len(talk.model.requests) == MODEL_CALL_LIMIT
+    assert len(talk.model.requests) == MODEL_CALL_LIMIT == 6
     said = [m.content for m in talk.messages if m.type == "ai" and m.content]
     assert said == [TECHNICAL_LINE]
 
