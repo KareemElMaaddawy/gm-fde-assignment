@@ -61,15 +61,15 @@ A10 passes when measured; a miss follows spec 3.3, one rerun per step. It exclud
 
 ## Report (implementer)
 
-**Status:** PARTIAL. Everything is built and A2-A11 pass. A1 needs the user.
+**Status:** DONE. A1-A11 pass. Not yet verified or accepted.
 
 | ID | pass, fail or not run | Command | Last lines of output, verbatim |
 |---|---|---|---|
-| A1 | **not run** (human) | Steps in the plan | A scripted caller in a real room stood in for the browser, see below |
+| A1 | pass (human) | Steps in the plan, run by the user | User, 2026-11-30: "I've tested A1 and all steps work as expected". No log was kept |
 | A2 | pass | `uv run pytest -q tests/agent/test_guard.py` | `4 passed, 1 xfailed in 0.86s` |
 | A3 | pass | `uv run pytest -q tests/agent/test_repair.py` | `3 passed, 2 xfailed in 0.81s` |
 | A4 | pass | `uv run pytest -q tests/agent/test_writes.py` | `2 passed, 2 xfailed in 2.98s` |
-| A5 | pass | `uv run pytest -q tests/voice/test_heard.py` | `4 passed in 25.44s`. Flaky until fixed, see below |
+| A5 | pass | `uv run pytest -q tests/voice/test_heard.py` | `4 passed in 22.97s`, rerun after the flake fix below |
 | A6 | pass | `uv run pytest -q tests/agent/test_technical_line.py` | `7 passed, 3 xfailed in 19.89s` |
 | A7 | pass | `uv run pytest -q -s -m live tests/agent/test_model_live.py` | `2 passed in 2.04s` (`low` and `none`) |
 | A8 | pass | `uv run pytest -q -s -m live tests/voice/test_stt_live.py` | `INTERIM_TRANSCRIPT ' Hello, I would like to speak with somebody'` ... `1 passed in 6.88s` |
@@ -93,11 +93,11 @@ A tool turn needs two model calls. Subtracting the 3 s tool leaves about 3.4 s a
 
 **A5 failed once in a full run**, then in 5 of 25 repeats. Always the extra "no audio played" assertion, never `heard`. It was read late and raced with the second reply's own audio. Read as the second run starts, 0 of 40 fail, and a `heard`-on-speak mutation still fails two tests.
 
-**Scripted caller, real LiveKit, worker, page server and providers** (a throwaway script, not in the repo): greeting, reply, slow lookup without the secret, and a normal answer after talking over the tool. A talked-over reply stopped in 0.88, 0.91 and 0.89 s. Not covered: a browser, a microphone, echo.
+**Scripted caller, real LiveKit, worker, page server and providers** (a throwaway script, not in the repo): greeting, reply, slow lookup without the secret, and a normal answer after talking over the tool. A talked-over reply stopped in 0.88, 0.91 and 0.89 s. Browser and microphone are covered by A1.
 
 **Standing checks** (output, not claims):
 - format: `39 files left unchanged` · lint: `All checks passed!` · types: `Success: no issues found in 18 source files`
-- unit tests, three runs after the A5 fix: `36 passed, 6 deselected, 9 xfailed` in 64.01 s, 57.15 s and 59.56 s
+- unit tests, rerun on the committed code: `36 passed, 6 deselected, 9 xfailed in 54.69s`. Three earlier runs after the A5 fix gave the same counts
 
 **Changed:** `settings.py` · `agent/` model, lines, context, guard, repair, writes, stub · `voice/` providers, session, worker, `__main__` · `web/` app, `__main__`, page · `tests/` mirrors them · `.env.example` (`LANGFUSE_BASE_URL`)
 **Deviations from plan or spec:**
@@ -110,14 +110,14 @@ A tool turn needs two model calls. Subtracting the 3 s tool leaves about 3.4 s a
 - LiveKit's own LLM retry is 0: a retry there would run the whole graph again.
 - The backstop logs an exception's type only, since a tool error can quote records.
 - `record=False`, the worker's HTTP server is on loopback, and the CDN script carries an integrity hash (the unminified file: jsDelivr warns against hashing the generated `.min.js`).
-- Two tests beyond the plan: a dripping response, which a read timeout never catches, and A3 repeated through a real `AgentSession`.
+- Tests beyond the plan: a dripping response, which a read timeout never catches, A3 repeated through a real `AgentSession`, and small tests for settings, the token and the page.
 **Not verified:**
-- A1: browser, microphone, echo with warm-up off.
+- Echo with warm-up off: A1 passed, but whether it used speakers or headphones was not recorded.
 - Whether effort `low` makes the model reason: A7 reported `reasoning: 0` tokens for both efforts. The request is accepted.
 - Speech failing: if TTS is down, the technical line cannot be spoken either.
 - The OpenAI share of the cost (transcription). OpenRouter usage was about $0.17 of the $1 cap.
 **Found but not fixed:**
-- LiveKit's 8 s limit is a read timeout. A server that drips bytes is cut by the 20 s run limit instead.
+- The OpenRouter client's 8 s limit is a read timeout. A server that drips bytes is cut by the 20 s run limit instead.
 - `livekit-server --dev` binds signalling to loopback but its media port, 7881, to all interfaces. Adding `--bind` was not tested.
 - `python -m receptionist.voice dev` works but LiveKit deprecates that CLI in favour of `lk`, which is not installed.
 - A turn that LiveKit splits in two can lose the caller's timings from its JSON line.
