@@ -92,7 +92,7 @@ class ReceptionistAgent(Agent):
 async def with_backstop(
     chunks: AsyncIterable[Any], limit_s: float, recorder: Recorder | None = None
 ) -> AsyncGenerator[Any]:
-    """Speak the technical line if a run raises, hangs or ends without a word.
+    """Speak the technical line, or 911 in danger, if a run raises, hangs or ends without a word.
 
     Some failures skip the agent's own middleware entirely, and silence is the one answer a
     caller cannot act on. An interruption raises CancelledError, which passes straight through.
@@ -116,9 +116,7 @@ async def with_backstop(
         if isinstance(source, AsyncGenerator):
             await source.aclose()
     if not spoke:
-        if recorder:
-            recorder.spoken(TECHNICAL_LINE)
-        yield TECHNICAL_LINE
+        yield recorder.failed() if recorder else TECHNICAL_LINE
 
 
 def _has_text(chunk: Any) -> bool:

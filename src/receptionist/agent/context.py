@@ -9,6 +9,8 @@ class CallContext:
     # The last reply that was spoken, and whether the caller heard all of it.
     spoken: str | None = None
     heard: bool = False
+    # A handover for danger was saved on this call.
+    danger: bool = False
     # Set by `end_call`: hang up once this reply has played.
     hang_up: bool = False
 

@@ -9,7 +9,7 @@ from langchain_core.runnables import RunnableConfig
 from langgraph.graph.state import CompiledStateGraph
 
 from receptionist.agent.context import CallContext
-from receptionist.agent.lines import TECHNICAL_LINE
+from receptionist.agent.lines import failed_line
 
 logger = logging.getLogger("receptionist.agent")
 
@@ -18,7 +18,7 @@ async def turn(
     graph: CompiledStateGraph[Any, Any, Any, Any], context: CallContext, text: str, limit_s: float
 ) -> str:
     """What the agent says to this. A run that raises, hangs or says nothing is the technical
-    line, because some failures skip the agent's own middleware."""
+    line, or 911 in danger, because some failures skip the agent's own middleware."""
     config: RunnableConfig = {"configurable": {"thread_id": context.call_id}}
     said: list[str] = []
 
@@ -36,4 +36,4 @@ async def turn(
     except Exception as exc:
         # The type only: an exception from a tool can quote database records.
         logger.error("run failed: %s", type(exc).__name__)
-    return "".join(said).strip() or TECHNICAL_LINE
+    return "".join(said).strip() or failed_line(context.danger)

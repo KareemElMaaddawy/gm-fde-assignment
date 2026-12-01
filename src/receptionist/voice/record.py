@@ -9,6 +9,7 @@ from typing import Any
 from receptionist.agent import writes
 from receptionist.agent.context import CallContext
 from receptionist.agent.firm import Firm
+from receptionist.agent.lines import failed_line
 from receptionist.agent.writes import shielded
 
 logger = logging.getLogger("receptionist.voice")
@@ -26,6 +27,12 @@ class Recorder:
 
     def spoken(self, text: str) -> None:
         self._write("spoken", {"text": text})
+
+    def failed(self) -> str:
+        """The line for a run that gave no reply, written down."""
+        line = failed_line(self._context.danger)
+        self.spoken(line)
+        return line
 
     def played(self, in_full: bool, latency: float | None) -> None:
         seconds = None if latency is None else round(latency, 3)

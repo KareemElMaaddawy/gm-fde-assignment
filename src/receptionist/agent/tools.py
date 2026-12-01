@@ -100,9 +100,14 @@ class Desk:
         self, reason: Reason, events: Sequence[Event], result: str, **update: Any
     ) -> Command[Any]:
         """The handover is written, whoever decided it, and the call wraps up."""
-        await self.write(
-            self.firm.repository.hand_over, self.call_id, reason, self.firm.now, list(events)
-        )
+        repository, context = self.firm.repository, self.context
+
+        def save() -> None:
+            repository.hand_over(self.call_id, reason, self.firm.now, list(events))
+            # With the write, not after it: a run cut off here still finishes the write.
+            context.danger = context.danger or reason is Reason.DANGER
+
+        await self.write(save)
         return self.answer({"result": result}, **update, **await self.move(Stage.WRAP_UP))
 
     def may_search(self) -> str | None:

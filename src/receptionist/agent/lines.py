@@ -24,6 +24,11 @@ REDIRECT_LINE = (
 GOODBYE = "Thank you for calling Lakeshore Davies. Goodbye."
 
 
+def failed_line(danger: bool) -> str:
+    """What is said when a run gave no reply. Whoever is in danger hears 911 instead."""
+    return DANGER_LINE if danger else TECHNICAL_LINE
+
+
 def outcome_line(recorded: Recorded, lawyer_names: Mapping[str, str]) -> str:
     """The line of the outcome in the row, never of the one that was asked for."""
     lawyer = lawyer_names.get(recorded.lawyer_id or "", "")
