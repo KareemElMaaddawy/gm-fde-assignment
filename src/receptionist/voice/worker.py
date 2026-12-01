@@ -30,6 +30,7 @@ class VoiceCall:
 
     def greet(self) -> None:
         # Through `say`, not the agent: a scripted line needs no model.
+        self.recorder.greeted()
         self.recorder.spoken(GREETING)
         self.session.say(GREETING)
 
@@ -70,6 +71,17 @@ async def answer_call(ctx: JobContext) -> None:
         vad=inference.VAD(model="silero"),
     )
     ctx.add_shutdown_callback(call.recorder.done)
+
+    def on_close(_: object) -> None:
+        # The agent hung up. Deleting the room is what ends the call on the page.
+        if context.hang_up:
+            ctx.add_shutdown_callback(delete_room)
+            ctx.shutdown(reason="the agent hung up")
+
+    async def delete_room() -> None:
+        await ctx.delete_room()
+
+    call.session.on("close", on_close)
     # Nothing about a call is uploaded to LiveKit.
     await call.session.start(call.agent, room=ctx.room, record=False)
     call.greet()

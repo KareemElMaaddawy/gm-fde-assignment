@@ -3,7 +3,7 @@
 import asyncio
 import json
 import logging
-from collections.abc import AsyncGenerator, AsyncIterable
+from collections.abc import AsyncGenerator, AsyncIterable, Callable
 from typing import Any
 
 from langgraph.graph.state import CompiledStateGraph
@@ -70,7 +70,7 @@ def build_session(
         # The agent already retries the model. Retrying here would run the whole graph again.
         conn_options=SessionConnectOptions(llm_conn_options=APIConnectOptions(max_retry=0)),
     )
-    session.on("conversation_item_added", TurnRecorder(context, recorder).on_item)
+    session.on("conversation_item_added", TurnRecorder(context, recorder, session.shutdown).on_item)
     return session
 
 
@@ -127,9 +127,15 @@ def _has_text(chunk: Any) -> bool:
 class TurnRecorder:
     """Marks replies heard, records how each was played, and logs one line of timings per turn."""
 
-    def __init__(self, context: CallContext, recorder: Recorder | None = None) -> None:
+    def __init__(
+        self,
+        context: CallContext,
+        recorder: Recorder | None = None,
+        hang_up: Callable[[], None] = lambda: None,
+    ) -> None:
         self._context = context
         self._recorder = recorder
+        self._hang_up = hang_up
         self._user: dict[str, Any] = {}
 
     def on_item(self, event: ConversationItemAddedEvent) -> None:
@@ -150,6 +156,10 @@ class TurnRecorder:
         self._user = {}
         line = {key: round(timings[key], 3) for key in TIMINGS if key in timings}
         logger.info(json.dumps({"event": "turn", "interrupted": item.interrupted, **line}))
+        # An item is added once it has played, so the goodbye is never cut off. A goodbye that was
+        # talked over does not hang up, and nobody in danger is hung up on.
+        if self._context.hang_up and self._context.heard and not self._context.danger:
+            self._hang_up()
 
 
 TIMINGS = (

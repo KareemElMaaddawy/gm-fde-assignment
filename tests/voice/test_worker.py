@@ -8,6 +8,7 @@ import pytest
 from livekit.agents import AgentSession
 from sqlalchemy import select
 
+from receptionist.agent.context import CallContext
 from receptionist.agent.lines import GREETING
 from receptionist.data import schema
 from receptionist.voice import worker
@@ -44,8 +45,22 @@ async def test_a_call_is_answered_by_the_real_agent(
     monkeypatch.setattr(worker.inference, "VAD", lambda **kwargs: FakeVAD())
     monkeypatch.setattr(AgentSession, "start", start)
     callbacks: list[Any] = []
+    contexts: list[CallContext] = []
+    ended: list[str] = []
+
+    def new_context(call_id: str) -> CallContext:
+        contexts.append(CallContext(call_id))
+        return contexts[-1]
+
+    async def delete_room() -> None:
+        ended.append("room deleted")
+
+    monkeypatch.setattr(worker, "CallContext", new_context)
     context: Any = SimpleNamespace(
-        room=SimpleNamespace(name="call-9"), add_shutdown_callback=callbacks.append
+        room=SimpleNamespace(name="call-9"),
+        add_shutdown_callback=callbacks.append,
+        shutdown=lambda reason: ended.append("shutdown"),
+        delete_room=delete_room,
     )
     await worker.answer_call(context)
     try:
@@ -55,9 +70,19 @@ async def test_a_call_is_answered_by_the_real_agent(
         await done()
         with engine.connect() as connection:
             rows = connection.execute(select(schema.events)).all()
-        assert [(row.call_id, row.kind, row.data) for row in rows][:1] == [
-            ("call-9", "spoken", {"text": GREETING})
+        assert [(row.call_id, row.kind, row.data) for row in rows][:2] == [
+            ("call-9", "stage", {"from": None, "to": "greeting"}),
+            ("call-9", "spoken", {"text": GREETING}),
         ]
+        # A call that ends in any other way leaves the room alone.
+        started[0].emit("close", None)
+        assert (len(callbacks), ended) == (1, [])
+        # The agent hung up: the room is deleted, which ends the call on the page.
+        contexts[0].hang_up = True
+        started[0].emit("close", None)
+        assert ended == ["shutdown"]
+        await callbacks[-1]()
+        assert ended == ["shutdown", "room deleted"]
     finally:
         await started[0].aclose()
         engine.dispose()

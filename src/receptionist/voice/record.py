@@ -10,6 +10,7 @@ from receptionist.agent import writes
 from receptionist.agent.context import CallContext
 from receptionist.agent.firm import Firm
 from receptionist.agent.lines import failed_line
+from receptionist.agent.stages import Stage
 from receptionist.agent.writes import shielded
 
 logger = logging.getLogger("receptionist.voice")
@@ -24,6 +25,10 @@ class Recorder:
         self._context = context
         self._tasks: set[asyncio.Task[None]] = set()
         self._last: asyncio.Task[None] | None = None
+
+    def greeted(self) -> None:
+        """The first stage. The agent records every later move."""
+        self._write("stage", {"from": None, "to": Stage.GREETING.value})
 
     def spoken(self, text: str) -> None:
         self._write("spoken", {"text": text})

@@ -39,7 +39,8 @@ def played(talk: Talk) -> list[dict[str, Any]]:
 async def test_the_greeting_is_spoken_once(talk: Talk) -> None:
     async with call(talk.graph, firm=talk.firm, greeting=True, reply_seconds=0.2) as c:
         await c.until(lambda: len(played(talk)) == 1)
-    assert [kind for kind, _ in talk.events] == ["spoken", "played"]
+    assert [kind for kind, _ in talk.events] == ["stage", "spoken", "played"]
+    assert talk.events[0] == ("stage", {"from": None, "to": "greeting"})
     assert spoken(talk) == [GREETING]
     assert played(talk)[0]["in_full"] is True
 
