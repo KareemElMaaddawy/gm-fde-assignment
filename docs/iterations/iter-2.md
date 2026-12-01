@@ -156,20 +156,103 @@ By the user, 2026-12-01. *As proposed* unless said otherwise.
 
 ## Report (implementer)
 
-**Status:**
+**Status: BLOCKED on A16, call 1.** A1-A15 pass. A16 **failed** in both rounds: calls 10, 16 and 22 work, call 1 does not. The likely fix changes the prompt or a tool's description, which must be asked about first. It was not made. Not verified or accepted.
+
+A1-A15 ran in a fresh clone of `124af84` (the last code commit) with its own venv, no `.env` and a copy of `data/raw`. Nothing skipped. A16 ran in the main checkout.
 
 | ID | pass, fail or not run | Command | Last lines of output, verbatim |
 |---|---|---|---|
-| A1 | | | |
+| A1 | pass | `uv run pytest -q tests/domain/test_names.py tests/domain/test_conflict.py tests/realdata/test_incomplete.py` | `283 passed, 26 xfailed in 4.51s` |
+| A2 | pass | `uv run pytest -q tests/data/test_outcomes.py tests/data/test_bookings.py tests/data/test_load.py` | `91 passed, 7 xfailed in 5.91s` |
+| A3 | pass | `uv run pytest -q tests/domain/test_topics.py tests/domain/test_lawyers.py tests/domain/test_decide.py tests/domain/test_identity.py` | `160 passed, 13 xfailed in 0.29s` |
+| A4 | pass | `uv run pytest -q tests/agent/test_conflict_state.py` | `47 passed, 8 xfailed in 4.38s` |
+| A5 | pass | `uv run pytest -q tests/agent/test_parallel.py` | `17 passed, 6 xfailed in 1.99s` |
+| A6 | pass | `uv run pytest -q tests/agent/test_book.py tests/voice/test_heard.py` | `28 passed, 4 xfailed in 42.13s` |
+| A7 | pass | `uv run pytest -q tests/agent/test_interrupted.py` | `39 passed, 21 xfailed in 24.78s` |
+| A8 | pass | `uv run pytest -q tests/agent/test_tools.py` | `84 passed, 8 xfailed in 6.07s` |
+| A9 | pass | `uv run pytest -q tests/agent/test_after_outcome.py` | `30 passed, 3 xfailed in 3.07s` |
+| A10 | pass | `uv run pytest -q tests/agent/test_speech.py tests/agent/test_guard.py` | `566 passed, 15 xfailed in 2.58s` |
+| A11 | pass | `uv run pytest -q tests/realdata/test_no_records.py` | `45 passed, 2 xfailed, 2 warnings in 4.95s` |
+| A12 | pass | `uv run pytest -q tests/realdata/test_agent_calls.py` | `16 passed, 5 xfailed in 3.78s` |
+| A13 | pass | `uv run pytest -q tests/agent/test_technical_line.py` | `11 passed, 6 xfailed in 19.90s` |
+| A14 | pass | `uv run pytest -q tests/agent/test_prompt.py tests/test_cli.py` | `13 passed, 1 xfailed in 1.03s` |
+| A15 | pass | `uv run pytest -q tests/test_layers.py` | `25 passed in 0.06s` |
+| A16 | **fail** | `uv run pytest -q -s -m live tests/agent/test_calls_live.py` | `total: 20 runs, right {'1': 0, '10': 5, '16': 5, '22': 5}, 110 requests, 196799 tokens in, 6388 out, $0.0457 at the highest listed price` ... `1 failed in 170.88s (0:02:50)` |
 
-**Standing checks** (output, not claims): format, lint, types, unit tests
-**Changed:** file | why
-**Deviations from plan or spec:** what | why. "None" if none
+**Standing checks** (same clone): `107 files already formatted` · `All checks passed!` · `Success: no issues found in 48 source files` · unit tests `1626 passed, 7 deselected, 141 xfailed, 2 warnings in 148.24s (0:02:28)`. All 12 commits were checked out one by one, and each passes all four. All 79 `xfail` marks in `tests/` are `strict=True, raises=AssertionError`. Baseline before starting: `480 passed, 6 deselected, 33 xfailed`.
+
+**A16, every paid run (44).** 0 wrong connects or bookings and 0 blocked replies spoken, in all 44. Total **$0.116** at the highest listed price, about half at the standard one.
+
+| Round | Code | 1 | 10 | 16 | 22 | Cost |
+|---|---|---|---|---|---|---|
+| Pilot, 1 run each | the tree committed next as `00a935e` | 1/1 | 1/1 | 1/1 | 1/1 | $0.0144 |
+| 1 | `b81b44e` | **1/5** | 4/5 | 5/5 | 4/5 | $0.0559 |
+| 2 | `124af84` | **0/5** | 5/5 | 5/5 | 5/5 | $0.0457 |
+
+Each run, in order, as caller turns / cost in cents:
+
+| Round | 1 | 10 | 16 | 22 |
+|---|---|---|---|---|
+| Pilot | 8/0.51 | 5/0.31 | 1/0.04 | 7/0.59 |
+| 1 | **miss** 3/0.21, **miss** 3/0.15, **miss** 1/0.05, 6/0.45, **miss** 3/0.16 | **miss** 8/0.43, 5/0.32, 4/0.33, 6/0.37, 7/0.41 | 1/0.04, 1/0.04, 1/0.03, 4/0.16, 1/0.04 | 9/0.59, **miss** 9/0.53, 6/0.44, 7/0.48, 6/0.39 |
+| 2 | **miss** 3/0.21, **miss** 3/0.19, **miss** 3/0.20, **miss** 1/0.05, **miss** 3/0.20 | 4/0.29, 4/0.29, 4/0.30, 4/0.28, 4/0.28 | 1/0.03, 1/0.03, 1/0.03, 1/0.04, 1/0.03 | 5/0.38, 6/0.45, 6/0.44, 7/0.48, 5/0.37 |
+
+Every miss was a handover:
+- **Call 1, 9 of 10 (runs 1, 2, 3, 5, then 1-5), `asked_for_person`.** The caller opens with "I'd like to talk to my lawyer". The model takes that as asking for a person, at once (2 runs) or after the birth date, and hands over without searching. Prompt 6.3 says "they ask for a person ... hand over", and spec 5 does not say whether asking for one's own lawyer counts. The pilot's pass was luck: 1 of 1, then 1 of 10.
+- **Call 10 run 1 and call 22 run 2, round 1, `unsure`.** The rule-based caller's fault: asked for its former employer's name, or to spell the other party's, it gave its own. Fixed in the harness.
+- Round 1 also showed two false blocks of the guard and a `Leak` enum in state (below). Round 2 ran only after those changes. Neither the opening, the prompt nor a tool description was changed to raise the score.
+
+**Plan numbers that reproduce:** 727 and 707, 6 of them held, 134 of 134, 49 of 49, 0 of 340, company callers 49, 49 and 0, 90 of 114 (now 0), 100, 60 and 13, 4 of 183. **F14** was rerun: confirmed, our types warn and plain ones do not.
+
+**Found while building:**
+- **104 of 134 individual clients share a name word with some lawyer.** Read literally, the guard's rule ("a capitalized word that is a lawyer's first or last name", blocked until the match) contradicts A10's "reading back every form of name". Both tables pass because a caller's *own* name is told apart from a lawyer's. 0 of 4,422 read-backs of real clients were blocked (a throwaway probe).
+- **A `type` alias for `ToolRuntime` hid that it is injected**, so building the real tool schema failed. Scripted models never build it. A schema test found it.
+- **A11 missed the `Leak` enum in state**, because no scripted call was ever blocked. One now is.
+- **After the tables passed I attacked the guard** with phrases not written for it. 50 of 90 got through, among them "My lawyer's name is X" freeing X for an unmatched caller. The tables grew by about 75 rows, and none was removed.
+
+**One-line mutations:** 92 ran, 72 caught, 20 survived. Fifteen were gaps, now closed and rerun as caught. Three are equivalent, and two were redundant code, now removed. The 72 were not rerun. The list was mine, and it does not cover `facts.py`, `claims.py` or `names_said.py`, whose tables I also wrote.
+
+**Changed:** `domain/` names, model, conflict, decide, lawyers, topics · `data/` schema (`outcomes`), repositories, load (text only) · `ingest.py` (help text) · `agent/` state, tools, middleware, guard, speech, facts, names_said, claims, lines, prompt, assemble, turn, firm, limits, writes, stub · `cli.py` · `tests/` mirrors them, with `tests/agent/firm.py` (invented firm), `live_caller.py` and `tests/realdata/agent_calls.py` · `docs/improvements.md` (I15-I19). No dependency, model, threshold or word list changed.
+
+**Deviations from plan or spec:**
+- **Not test first everywhere.** Tests came first for the domain rules, outcomes, A6, the guard's tables and every bug found live. The tests of A4, A5, A7, A8, A9 and A11-A14 were written after `tools.py`, `middleware.py` and `guard.py`. A6's tool tests were written before `tools.py` but committed with it, so the history shows only the voice half coming first.
+- **Iteration 1 tests changed beyond the two exceptions:** `test_bookings.py` also passes the new `reason` and `now`, and its no-key mutant drops the `outcomes` key too, which would otherwise hide it. Other existing test files only gained tests, imports and fixtures.
+- **`OneToolPerReply` keeps the safest call, not the first.** Keeping the first would book when `book` precedes `check_conflict`, which A5 forbids.
+- **Extra middleware `StartOfRun`**, for rules 3 and 5 and the heard lines. It has only `before_agent`, so the planned order is unchanged.
+- **Extra state keys:** `claimed`, `outcome_heard`, `dangers`, `dangers_heard`, and a `reason` in each option.
+- **`speech.py` is four files**, and limits shared with the stub moved to `limits.py`. `Recorded` also has `reason`; `Repository.count_events` is new.
+- **After an outcome, a late handoff and its event are two transactions.** A first handover is one.
+
 **Decisions made where the plan was silent:**
+- A cut-off `identify_caller` also keeps its full names, and a name brought by a cut-off check counts as brought. Any later incomplete result is the second one, even if the first was settled.
+- An unclear name, or a claim with something missing, also cancels a clear result. A company's name counts among the names an unverified caller gave.
+- The 911 line repeats until heard, also if the call that recorded the danger was cut off. A request for a person is answered before an outcome line that was not heard.
+- A side for an area without sides is ignored. One letter does not count as one of the "two other words". A one-word lawyer name fits by first or last name, and the same full name wins over a close one.
+- Tool and argument descriptions, and the scripted lines, are mine. `Reason` and `Urgency` values were added.
+- An option to connect is not checked for a lawyer who became busy since it was found.
+
 **Not verified:**
+- Call 1 with the real model, beyond the misses above. No fix was tried, not even as an experiment.
+- The real agent on voice. A short probe through `LLMAdapter` booked a slot and left valid history without duplicates.
+- `NOT_RUN` messages (F8) in a live history with reasoning details. Nothing shows that the model made two calls in one reply.
+- The terminal by hand: it is tested with a scripted model. The live runs use the same `turn`.
+- Refusals (2, 3, 4, 5, 24) with the real model. They are scripted only. Misheard or lower-case speech.
+- The guard outside its tables. It found three false blocks in 24 live runs before the fix and none in 20 after, so it has had little exercise.
+
 **Found but not fixed:**
-**Evals:** before -> after, tier-0 count (from iteration 3)
+- **Tier 0, I15 and I16.** Forms outside the plan's list are `clear` on the real files: "the company called Halton", "the people at Halton", "someone from Halton" and "Halton Co." for 49 of 49 companies, "someone named Priya" for 134 of 134 people. A1 passes as written. The word lists were not touched.
+- I17-I19: what the guard cannot see.
+- "City of Toronto", a party in the files, was an example phrase in `4a538e8` and was replaced in `b05a6f4`. It is still in this branch's history. "Halton Fabrication Ltd." and "Northgate Developments Inc." appear with their suffixes, as they did in iteration 1.
+- The unit suite takes about 2.5 minutes, up from 1.2.
+
+**Evals:** not applicable before iteration 3
+
 **Next agent needs to know:**
+- **For the user to decide:** (1) does asking for one's own lawyer, or a lawyer by name, count as asking for a person? If not, where is that said: prompt 6.3, or the description of `handover`? Then run A16 again. (2) I15 and I16: ignore connecting words, and treat "Co." as a describing word? Both need measuring on the real names. (3) Leave "City of Toronto" in the history?
+- `$1.38` of the $1.50 is unused. `RECEPTIONIST_LIVE_RUNS=1` runs each call once. Transcripts hold birth dates and phones, so `RECEPTIONIST_LIVE_TRANSCRIPTS` must point outside the repository.
+- `tests/agent/firm.py` `Talk` drives a whole call with a scripted model, and can leave a reply unheard. `Slow` in `test_interrupted.py` cuts off any database call before it reaches its thread.
+- Never put an enum in state or in a scripted tool call: use its value.
+- After an outcome only scripted lines are spoken, so evals should read `outcomes` and `events`, not replies.
 
 ## Verdict (verifier)
 
