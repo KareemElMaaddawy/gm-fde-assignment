@@ -21,6 +21,7 @@ from receptionist.data import schema
 from receptionist.data.repositories import Repository
 from receptionist.domain.availability import is_open_slot
 from receptionist.domain.conflict import check_conflict
+from receptionist.domain.identity import identify
 from receptionist.domain.model import (
     TOPICS,
     Area,
@@ -28,6 +29,7 @@ from receptionist.domain.model import (
     ConflictResult,
     Decision,
     Gate,
+    IndividualClaim,
     Need,
     Outcome,
     Side,
@@ -272,9 +274,6 @@ def by_the_rules(number: int, repository: Repository, engine: Engine) -> list[De
 
 
 def the_right_michael_chen(repository: Repository, engine: Engine) -> Any:
-    from receptionist.domain.identity import identify
-    from receptionist.domain.model import IndividualClaim
-
     records = repository.client_records()
     born = next(r.date_of_birth for r in records if r.client_id == "C005")
     assert born is not None

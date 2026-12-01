@@ -101,3 +101,17 @@ def test_the_check_sees_a_broken_rule(source: str) -> None:
 def test_the_check_sees_an_outward_import() -> None:
     assert outward("data", "from receptionist.agent import guard")
     assert outward("agent", "import receptionist.voice.session")
+
+
+def imports_evals(source: str) -> bool:
+    return any(name.split(".")[0] == "evals" for name in imported(ast.parse(source)))
+
+
+def test_src_does_not_import_evals() -> None:
+    """The labels must not be able to reach the agent."""
+    assert [p for p in ROOT.rglob("*.py") if imports_evals(p.read_text())] == []
+
+
+@pytest.mark.parametrize("source", ["import evals.cases", "from evals import cases"])
+def test_the_check_sees_an_import_of_evals(source: str) -> None:
+    assert imports_evals(source)
