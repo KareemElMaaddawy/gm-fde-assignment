@@ -165,7 +165,11 @@ class SpeechGuard(AgentMiddleware[GuardState, CallContext, Any]):
         logger.info("reply blocked: %s", ", ".join(found))
         removed = [RemoveMessage(id=last.id or "")]
         if not state.get("blocked"):
-            return {"blocked": list(found), "messages": removed, "jump_to": "model"}
+            return {
+                "blocked": [kind.value for kind in found],
+                "messages": removed,
+                "jump_to": "model",
+            }
         await self._checker.hand_over(runtime.context.call_id)
         return {"messages": removed, "jump_to": "end"}
 

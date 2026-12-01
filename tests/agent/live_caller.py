@@ -55,15 +55,21 @@ _ASKS: list[tuple[str, str]] = [
 ]
 
 
+_OF_OTHER = {"spell_name": "spell_other", "name": "other", "company": "other"}
+
+
 def answer(card: Card, agent: str) -> str:
     """The reply to what the agent just said: yes to an offer, else whatever it asks for."""
     text = agent.lower().replace("’", "'")
     if _OFFER.search(text):
         return card.yes
     replies: list[str] = []
+    other = card.other.lower().split()[0]
     for question in re.split(r"[.?!;]\s*|, and ", text):
         if kind := next((kind for ask, kind in _ASKS if re.search(ask, question)), None):
-            replies.append(_fact(card, kind))
+            # By name, or as the company that employed them: not the caller themselves.
+            about_other = other in question or re.search(r"\bemployer'?s?\b|employed", question)
+            replies.append(_fact(card, _OF_OTHER.get(kind, kind) if about_other else kind))
         elif _CONFIRM.search(question):
             replies.append("Yes, that's right.")
     replies = [reply for reply in dict.fromkeys(replies) if reply]

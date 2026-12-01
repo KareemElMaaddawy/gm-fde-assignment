@@ -215,6 +215,12 @@ def call_unchecked(engine: Engine) -> list[Line]:
     ]
 
 
+def call_blocked(engine: Engine) -> list[Line]:
+    """The guard blocks a reply, and the kinds it blocked are kept in state."""
+    leak = "Sarah Klein is free at 3 p.m. on Friday, and you're booked."
+    return [Line(NEW, [new_caller(), leak, "What kind of legal help do you need?"])]
+
+
 CALLS = {
     "1": call_1,
     "10": call_10,
@@ -227,5 +233,6 @@ CALLS = {
     "5": call_5,
     "24": call_24,
     "unchecked": call_unchecked,
+    "blocked": call_blocked,
 }
 REFUSED = ("2", "2 as a client", "3", "4", "5", "24")

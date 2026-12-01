@@ -42,8 +42,10 @@ _CLAIMS = [
         r"\bconsider it (?:booked|done)\b",
         r"\b(?:you're|you are) good to go\b",
         r"\b(?:is|it's) (?:all )?yours\b",
-        r"\b(?:send|get|forward|sending|getting|forwarding) (?:you|your call|this call|the call)"
+        r"\b(?:send|forward|sending|forwarding) (?:you|your call|this call|the call)"
         r" (?:through|over|on|to|now)\b",
+        # Not "get you to the right place", which promises nothing.
+        r"\b(?:get|getting) (?:you|your call|this call|the call) (?:through|over|on the line)\b",
         r"\b(?:i'll|i will|let me|i'm|i am) forward(?:ing)? (?:you|your)\b",
         r"\bi can (?:now )?confirm (?:your|the|that you)"
         r"(?: (?:booking|appointment|slot)|'re| are)\b",

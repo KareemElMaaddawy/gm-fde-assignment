@@ -29,7 +29,8 @@ class Known:
 _TITLES = frozenset({"mr", "mrs", "ms", "miss", "mx", "dr", "prof"})
 _WORD = re.compile(r"[^\W\d_]+(?:['-][^\W\d_]+)*")
 _SPELLED = re.compile(r"(?<![^\W_])[^\W\d_](?:(?:[-. ]|, )[^\W\d_]){2,}(?![^\W_])")
-_ABBREVIATED = _TITLES | {"st", "inc", "ltd", "corp", "co", "nov", "dec", "jan", "feb", "am", "pm"}
+# A full stop after these does not end a sentence. After "PM." or "Inc." it usually does.
+_ABBREVIATED = _TITLES | {"st", "nov", "dec", "jan", "feb"}
 # Words that may be capitalized in mid-sentence without being anyone's name.
 _VOCABULARY = frozenset(
     "i ai ok okay lakeshore davies llp law society referral service services firm lawyer"
