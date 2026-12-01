@@ -209,6 +209,12 @@ def test_row_5_else_a_colleague_by_connecting_or_booking() -> None:
     assert first_slot(booked) == (Reason.COLLEAGUE, Slot("A", at(2, 13)))
 
 
+def test_row_5_a_colleague_is_never_the_own_lawyer_who_was_too_late() -> None:
+    decision = run(OWN, "OWN", "A", OWN=at(5, 9), A=at(6, 9))
+    assert {slot.lawyer_id for slot in decision.slots} == {"A"}
+    assert run(OWN, "OWN", OWN=at(5, 9)) == hand_over(Reason.NOBODY_FOUND)
+
+
 def test_row_5_own_lawyer_who_was_dropped_means_a_colleague() -> None:
     # On leave, for example: not among the candidates.
     assert run(OWN, "A") == connect("A", Reason.COLLEAGUE)

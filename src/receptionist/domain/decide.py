@@ -106,7 +106,7 @@ class _Desk:
 
     def preferred(self) -> Decision | None:
         for lawyer_id, reason in self._preferred:
-            if lawyer_id != self._own and (found := self._one_lawyer(lawyer_id, reason)):
+            if found := self._one_lawyer(lawyer_id, reason):
                 return found
         return None
 

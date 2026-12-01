@@ -8,6 +8,7 @@ import pytest
 from sqlalchemy import Engine, select
 
 from receptionist.data import schema
+from receptionist.data.repositories import Repository
 from receptionist.domain.conflict import check_conflict
 from receptionist.domain.model import (
     Caller,
@@ -56,6 +57,13 @@ def real(engine: Engine) -> Names:
             clients=[(name, kind) for name, kind in rows],
             insurers=with_role(PartyRole.CLIENT),
         )
+
+
+def test_the_repository_gives_the_rules_the_same_names(real: Names, engine: Engine) -> None:
+    book = Repository(engine).conflict_book()
+    assert set(book.adverse) == set(real.book.adverse)
+    # Clients and insurers, and no `other` party in either list.
+    assert set(book.clients) == set(real.book.clients)
 
 
 def one_letter_errors(name: str) -> Iterator[str]:

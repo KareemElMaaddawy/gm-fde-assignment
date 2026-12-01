@@ -76,6 +76,24 @@ def test_bad_values_are_not_quoted(client: object, tmp_path: Path, engine: Engin
     assert "Hush" not in str(error.value)
 
 
+def test_a_database_error_quotes_nothing(tmp_path: Path, engine: Engine) -> None:
+    # The same id twice fails on the insert that holds the names.
+    with pytest.raises(Exception, match="UNIQUE") as error:
+        load(write(tmp_path, [CLIENT, {**CLIENT, "matters": []}]), engine, reset=False)
+    assert "Hush" not in str(error.value)
+
+
+@pytest.mark.parametrize(("status", "active"), [("active", True), ("on_leave", False)])
+def test_a_lawyer_on_leave_is_not_active(
+    status: str, active: bool, tmp_path: Path, engine: Engine
+) -> None:
+    write(tmp_path)
+    (tmp_path / "lawyers.json").write_text(json.dumps([{**LAWYER, "status": status}]))
+    load(tmp_path, engine, reset=False)
+    with engine.connect() as connection:
+        assert connection.scalar(select(schema.lawyers.c.active)) is active
+
+
 def test_missing_file_is_a_load_error(tmp_path: Path, engine: Engine) -> None:
     with pytest.raises(LoadError):
         load(tmp_path, engine, reset=False)

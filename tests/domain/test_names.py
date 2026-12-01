@@ -111,6 +111,7 @@ def test_people_have_no_partial_match() -> None:
         ("Acme Foods", "Acme Foods Inc."),
         ("Akme Fods", "Acme Foods Inc."),  # each word above 0.66
         ("North gate Developments", "Northgate Developments"),  # joined
+        ("Nort gate Developments", "Northgate Developments"),  # joined, and one letter short
         ("XY Insurance", "TY Insurance"),  # two letters, one edit
         ("TYX Insurance", "TY Insurance"),
     ],
@@ -139,6 +140,7 @@ def test_companies_not_close_without_a_partial_name(said: str, name: str) -> Non
         ("Northgate", "Northgate Developments Inc."),
         ("Nortgate", "Northgate Developments Inc."),
         ("North Gate", "Northgate Developments Inc."),
+        ("North Gate Homes", "Northgate"),
         ("T Y", "TY Insurance"),
         ("Northgate Developments Group", "Northgate Developments"),
         ("Harwoud Insurance", "Harwood"),

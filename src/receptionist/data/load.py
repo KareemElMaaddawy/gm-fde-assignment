@@ -7,7 +7,7 @@ from datetime import date, datetime
 from pathlib import Path
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, TypeAdapter, ValidationError
+from pydantic import BaseModel, TypeAdapter, ValidationError
 from sqlalchemy import Connection, Engine, func, insert, select
 
 from receptionist.data import schema
@@ -23,12 +23,7 @@ class LoadError(Exception):
     """Safe to print: never holds a value from the files."""
 
 
-class _Raw(BaseModel):
-    # An error would otherwise quote the record.
-    model_config = ConfigDict(hide_input_in_errors=True)
-
-
-class RawLawyer(_Raw):
+class RawLawyer(BaseModel):
     lawyer_id: str
     name: str
     practice_areas: list[Area]
@@ -36,12 +31,12 @@ class RawLawyer(_Raw):
     accepting_new_clients: bool
 
 
-class RawParties(_Raw):
+class RawParties(BaseModel):
     adverse: list[str]
     other: list[str]
 
 
-class RawMatter(_Raw):
+class RawMatter(BaseModel):
     matter_id: str
     lawyer_id: str
     opened: date
@@ -50,7 +45,7 @@ class RawMatter(_Raw):
     summary: str
 
 
-class RawClient(_Raw):
+class RawClient(BaseModel):
     client_id: str
     type: Literal["individual", "corporation"]
     name: str
@@ -60,13 +55,13 @@ class RawClient(_Raw):
     matters: list[RawMatter]
 
 
-class RawEntry(_Raw):
+class RawEntry(BaseModel):
     lawyer_id: str
     start: datetime
     end: datetime
 
 
-class RawSchedule(_Raw):
+class RawSchedule(BaseModel):
     entries: list[RawEntry]
 
 
