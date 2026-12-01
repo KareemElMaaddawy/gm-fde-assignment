@@ -15,9 +15,9 @@ from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.graph.state import CompiledStateGraph
 
 from receptionist.agent.context import CallContext
-from receptionist.agent.guard import SpeechGuard
 from receptionist.agent.limits import call_limit, retry
 from receptionist.agent.repair import RepairHistory
+from receptionist.agent.speak import Speak
 from receptionist.agent.writes import shielded
 
 SECRET = "QUARTZ-7741"
@@ -74,7 +74,7 @@ def build_tools(store: StubStore) -> list[BaseTool]:
 
 def build_middleware() -> list[AgentMiddleware[Any, Any, Any]]:
     return [
-        SpeechGuard(),
+        Speak(),
         RepairHistory(),
         call_limit(),
         retry(),

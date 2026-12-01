@@ -6,9 +6,11 @@ from dataclasses import dataclass
 @dataclass(slots=True)
 class CallContext:
     call_id: str
-    # The last reply the guard let out, and whether the caller heard all of it.
+    # The last reply that was spoken, and whether the caller heard all of it.
     spoken: str | None = None
     heard: bool = False
+    # Set by `end_call`: hang up once this reply has played.
+    hang_up: bool = False
 
     def speak(self, text: str) -> None:
         self.spoken = text

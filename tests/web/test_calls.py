@@ -105,7 +105,8 @@ async def test_a_booking_reads_in_order_with_names(engine: Engine, client: TestC
     await booked(engine, "a")
     body = client.get("/api/calls/a").json()
     assert [event["id"] for event in body["events"]] == sorted(e["id"] for e in body["events"])
-    kinds = [event["kind"] for event in body["events"]]
+    # Moves between stages are recorded in between, and are not what this is about.
+    kinds = [event["kind"] for event in body["events"] if event["kind"] != "stage"]
     assert kinds[:3] == ["said", "identified", "conflict"]
     assert kinds[-2:] == ["outcome", "spoken"]
     assert body["outcome"] == {

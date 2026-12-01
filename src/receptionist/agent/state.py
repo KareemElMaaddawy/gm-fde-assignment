@@ -17,6 +17,9 @@ class Option(TypedDict):
 
 
 class CallState(AgentState[Any]):
+    # Where the call is. A `Stage` value.
+    stage: NotRequired[str]
+
     # Who is calling.
     kind: NotRequired[str]
     name: NotRequired[str]
@@ -34,28 +37,15 @@ class CallState(AgentState[Any]):
     # None until a check was incomplete. Then how many full names the next one must bring.
     incomplete_names: NotRequired[int | None]
 
-    # Options found, spoken, and heard in full.
+    # The last options found, and how many were found on the whole call.
     options: NotRequired[dict[str, Option]]
-    offered: NotRequired[list[str]]
-    heard: NotRequired[list[str]]
-    # Every lawyer name and start `find_option` returned on this call, for the speech guard.
-    returned: NotRequired[list[list[str | None]]]
-
-    # This run.
-    at_start: NotRequired[bool]  # the call had an outcome when the run began
-    line: NotRequired[str | None]  # set by `handover`
-    blocked: NotRequired[list[str]]  # the kinds of fact the guard blocked
-
-    # Scripted lines the caller has heard in full.
-    outcome_heard: NotRequired[bool]
-    dangers: NotRequired[int]  # how many `danger` events the last 911 line answered
-    dangers_heard: NotRequired[int]
+    found: NotRequired[int]
 
 
 def cancelled(state: Any) -> dict[str, Any]:
     """What a change of caller or of other side undoes: a clear check, and every option under it."""
     gate = state.get("gate")
-    return {"gate": latched(gate), "options": {}, "offered": [], "heard": []}
+    return {"gate": latched(gate), "options": {}}
 
 
 def latched(gate: str | None) -> str | None:

@@ -1,5 +1,5 @@
 """What the voice layer adds to the record of a call: lines spoken outside a run, and whether each
-reply was heard. The guard logs everything else."""
+reply was heard. The agent logs everything else."""
 
 import asyncio
 import logging

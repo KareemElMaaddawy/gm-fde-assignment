@@ -1,4 +1,4 @@
-"""The seven tools. The model extracts, and everything is decided here and in `domain`.
+"""The tools. The model extracts, and everything is decided here and in `domain`.
 
 Hiding a tool from the model does not stop it from running, so each one checks for itself that it
 may. Results are facts as JSON, never a client's or a party's name, and never a sentence to speak.
@@ -18,6 +18,7 @@ from pydantic import Field, NaiveDatetime
 from receptionist.agent import writes
 from receptionist.agent.context import CallContext
 from receptionist.agent.firm import Firm
+from receptionist.agent.stages import Stage, allowed, current, move
 from receptionist.agent.state import CallState, Option, cancelled, latched
 from receptionist.agent.writes import shielded
 from receptionist.data.repositories import Event, Recorded
@@ -67,6 +68,7 @@ class Desk:
     def __init__(self, firm: Firm, runtime: Runtime) -> None:
         self.firm = firm
         self.state = runtime.state
+        self.context = runtime.context
         self.call_id = runtime.context.call_id
         self._tool_call_id = runtime.tool_call_id
 
@@ -91,14 +93,17 @@ class Desk:
     def missing(self, what: str, **update: Any) -> Command[Any]:
         return self.answer({"missing": what}, **update)
 
+    async def move(self, to: Stage) -> dict[str, Any]:
+        return await move(self.firm, self.call_id, self.state, to)
+
     async def hand_over(
         self, reason: Reason, events: Sequence[Event], result: str, **update: Any
     ) -> Command[Any]:
-        """A rule decided it, so code writes it. The model is not asked."""
+        """The handover is written, whoever decided it, and the call wraps up."""
         await self.write(
             self.firm.repository.hand_over, self.call_id, reason, self.firm.now, list(events)
         )
-        return self.answer({"result": result}, **update)
+        return self.answer({"result": result}, **update, **await self.move(Stage.WRAP_UP))
 
     def may_search(self) -> str | None:
         """What is missing before the conflict check, if anything. A failed try blocks until they
@@ -194,6 +199,8 @@ async def _matched(
             reason = Reason.IDENTITY_FAILED
             return await desk.hand_over(reason, [event], identity.match.value, **update)
     await desk.log(event)
+    if update["client_id"] or kind is CallerKind.NEW:
+        update |= await desk.move(Stage.IDENTIFY_MATTER)
     return desk.answer({"result": identity.match.value}, **update)
 
 
@@ -263,6 +270,8 @@ async def _check_conflict(desk: Desk, other_parties: list[str]) -> Command[Any]:
     elif state.get("incomplete_names") is not None:
         update["incomplete_names"] = 0
     await desk.log(event)
+    if gate is Gate.CLEAR:
+        update |= await desk.move(Stage.ROUTE)
     return desk.answer({"result": gate.value}, **update)
 
 
@@ -317,8 +326,7 @@ async def _find_option(
     ranked, decision = await _decided(desk, case, need)
     event = _decision(relation, decision, ranked)
     if decision.outcome is Outcome.HANDOVER:
-        update: dict[str, Any] = {"options": {}, "offered": [], "heard": []}
-        return await desk.hand_over(decision.reason, [event], "handover", **update)
+        return await desk.hand_over(decision.reason, [event], "handover", options={})
     await desk.log(event)
     return _options(desk, decision, names)
 
@@ -370,14 +378,14 @@ def _options(desk: Desk, decision: Decision, names: dict[str, str]) -> Command[A
     ]
     if decision.lawyer_id:
         found = [(decision.lawyer_id, None)]
-    returned = list(desk.state.get("returned", []))
+    count = desk.state.get("found", 0)
     options: dict[str, Option] = {}
     facts: list[dict[str, str]] = []
     for lawyer_id, start in found:
         iso = start.isoformat() if start else None
-        returned.append([names[lawyer_id], iso])
+        count += 1
         # Numbered over the whole call, so an old id can never mean a new option.
-        option_id = f"opt-{len(returned)}"
+        option_id = f"opt-{count}"
         options[option_id] = {"lawyer_id": lawyer_id, "start": iso, "reason": decision.reason.value}
         fact = {"option_id": option_id, "lawyer": names[lawyer_id]}
         if start:
@@ -385,16 +393,11 @@ def _options(desk: Desk, decision: Decision, names: dict[str, str]) -> Command[A
         facts.append(fact)
     result = "slots" if decision.outcome is Outcome.BOOK else "connect"
     # Each search replaces the earlier options.
-    update: dict[str, Any] = {"options": options, "offered": [], "heard": []}
-    return desk.answer({"result": result, "options": facts}, **update, returned=returned)
+    update: dict[str, Any] = {"options": options, "found": count}
+    return desk.answer({"result": result, "options": facts}, **update)
 
 
 # Outcomes.
-
-
-def heard_options(state: CallState) -> list[str]:
-    """Offered in an earlier run, and heard in full before this one began."""
-    return state.get("heard", [])
 
 
 async def _connect(desk: Desk, option_id: str) -> Command[Any]:
@@ -412,7 +415,7 @@ async def _connect(desk: Desk, option_id: str) -> Command[Any]:
         Reason(option["reason"]),
         desk.firm.now,
     )
-    return desk.answer({"result": "connected"})
+    return desk.answer({"result": "connected"}, **await desk.move(Stage.WRAP_UP))
 
 
 async def _book(desk: Desk, option_id: str) -> Command[Any]:
@@ -423,8 +426,6 @@ async def _book(desk: Desk, option_id: str) -> Command[Any]:
     option = desk.state.get("options", {}).get(option_id)
     if option is None or option["start"] is None:
         return desk.missing("option_id: a slot from the last find_option")
-    if option_id not in heard_options(desk.state):
-        return desk.missing("the caller has not heard this slot in full: offer it, then wait")
     recorded: Recorded | None = await desk.write(
         desk.firm.repository.book,
         desk.call_id,
@@ -436,20 +437,37 @@ async def _book(desk: Desk, option_id: str) -> Command[Any]:
     if recorded is None:
         rest = {k: v for k, v in desk.state["options"].items() if k != option_id}
         return desk.answer({"result": "taken"}, options=rest)
-    return desk.answer({"result": recorded.outcome.value})
+    return desk.answer({"result": recorded.outcome.value}, **await desk.move(Stage.WRAP_UP))
 
 
 async def _redirect(desk: Desk) -> Command[Any]:
     if await desk.over():
         return desk.answer(OVER)
     await desk.write(desk.firm.repository.redirect, desk.call_id, desk.firm.now)
-    return desk.answer({"result": "redirected"})
+    return desk.answer({"result": "redirected"}, **await desk.move(Stage.WRAP_UP))
 
 
 async def _handover(desk: Desk, reason: HandoverReason) -> Command[Any]:
     """Also after an outcome: the repository then adds the handoff if the call has none."""
     danger: list[Event] = [("danger", {})] if reason is HandoverReason.DANGER else []
-    return await desk.hand_over(reason.reason, danger, "handover", line=reason.value)
+    return await desk.hand_over(reason.reason, danger, "handover")
+
+
+# Moving through the call.
+
+
+async def _go_to(desk: Desk, stage: Stage) -> Command[Any]:
+    if why := allowed(desk.state, await desk.over(), stage):
+        return desk.answer({"refused": why})
+    update = await desk.move(stage)
+    return desk.answer({"stage": stage.value}, **update)
+
+
+def _end_call(desk: Desk) -> Command[Any]:
+    if current(desk.state) is not Stage.END:
+        return desk.answer({"refused": "go_to end first"})
+    desk.context.hang_up = True
+    return desk.answer({"result": "ending"})
 
 
 # What the model sees.
@@ -556,4 +574,24 @@ def build_tools(firm: Firm) -> list[BaseTool]:
         """Hand the call to the receptionist."""
         return await _handover(Desk(firm, runtime), reason)
 
-    return [identify_caller, check_conflict, find_option, connect, book, redirect, handover]
+    @tool
+    async def go_to(stage: Stage, runtime: Runtime) -> Command[Any]:
+        """Move the call to another stage. Returns the stage, or refused and why."""
+        return await _go_to(Desk(firm, runtime), stage)
+
+    @tool
+    async def end_call(runtime: Runtime) -> Command[Any]:
+        """End the call, once you have said goodbye."""
+        return _end_call(Desk(firm, runtime))
+
+    return [
+        identify_caller,
+        check_conflict,
+        find_option,
+        connect,
+        book,
+        redirect,
+        handover,
+        go_to,
+        end_call,
+    ]

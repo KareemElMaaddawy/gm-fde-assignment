@@ -1,11 +1,14 @@
-"""Scripted lines. Code speaks these, never the model, so the speech guard exempts them."""
+"""Scripted lines. Code speaks these, never the model."""
 
 from collections.abc import Mapping
 
 from receptionist.data.repositories import Recorded
 from receptionist.domain.model import Outcome, Reason
 
-GREETING = "Hello, you've reached Lakeshore Davies. How can I help you today?"
+GREETING = (
+    "Hello, you've reached Lakeshore Davies. Anything you share on this call is kept confidential. "
+    "How can I help you today?"
+)
 TECHNICAL_LINE = "I'm sorry, I'm having a technical problem. Could you say that again, please?"
 STILL_THERE = "Are you still there?"
 # The same whatever the reason, so a refusal says nothing about why.

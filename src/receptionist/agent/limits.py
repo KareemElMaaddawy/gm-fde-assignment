@@ -2,15 +2,31 @@
 
 from typing import Any
 
-from langchain.agents.middleware import ModelCallLimitMiddleware, ModelRetryMiddleware
+from langchain.agents.middleware import (
+    ModelCallLimitMiddleware,
+    ModelRetryMiddleware,
+    hook_config,
+)
+from langchain_core.messages import AIMessage
+from langgraph.runtime import Runtime
 
 from receptionist.agent.lines import TECHNICAL_LINE
 
 MODEL_CALL_LIMIT = 6
 
 
-def call_limit() -> ModelCallLimitMiddleware[Any, Any]:
-    return ModelCallLimitMiddleware(run_limit=MODEL_CALL_LIMIT)
+class CallLimit(ModelCallLimitMiddleware[Any, Any]):
+    """The library ends the run with "Model call limits exceeded" as the model's reply, which would
+    be spoken."""
+
+    @hook_config(can_jump_to=["end"])
+    async def abefore_model(self, state: Any, runtime: Runtime[Any]) -> dict[str, Any] | None:
+        update = await super().abefore_model(state, runtime)
+        return {**update, "messages": [AIMessage(TECHNICAL_LINE)]} if update else None
+
+
+def call_limit() -> CallLimit:
+    return CallLimit(run_limit=MODEL_CALL_LIMIT)
 
 
 def retry() -> ModelRetryMiddleware[Any, Any]:

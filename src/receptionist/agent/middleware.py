@@ -1,18 +1,13 @@
-"""What surrounds the model: the start of a run, one tool at a time, and stopping at an outcome."""
+"""What surrounds the model: the start of a run, and one tool at a time."""
 
-from collections.abc import Awaitable, Callable, Sequence
+from collections.abc import Sequence
 from typing import Any
 
-from langchain.agents.middleware import (
-    AgentMiddleware,
-    ModelRequest,
-    ModelResponse,
-    hook_config,
-)
+from langchain.agents.middleware import AgentMiddleware
 from langchain_core.messages import AIMessage, AnyMessage, HumanMessage, ToolCall, ToolMessage
 from langgraph.runtime import Runtime
 
-from receptionist.agent import lines, writes
+from receptionist.agent import writes
 from receptionist.agent.context import CallContext
 from receptionist.agent.firm import Firm
 from receptionist.agent.state import CallState, cancelled
@@ -29,6 +24,8 @@ _FIRST = [
     "redirect",
     "connect",
     "book",
+    "go_to",
+    "end_call",
 ]
 
 
@@ -54,7 +51,7 @@ def _order(call: ToolCall) -> int:
 
 
 class StartOfRun(AgentMiddleware[CallState, CallContext, Any]):
-    """What the caller heard since the last run, and what an interruption left unfinished."""
+    """What the caller said, and what an interruption left unfinished."""
 
     state_schema = CallState
 
@@ -66,19 +63,7 @@ class StartOfRun(AgentMiddleware[CallState, CallContext, Any]):
         self, state: CallState, runtime: Runtime[CallContext]
     ) -> dict[str, Any] | None:
         context, repository = runtime.context, self._firm.repository
-        recorded = await writes.in_thread(repository.outcome, context.call_id)
-        update: dict[str, Any] = {
-            "at_start": recorded is not None,
-            "line": None,
-            "blocked": [],
-            **offers_heard(state, context.heard),
-        }
-        if recorded and context.heard:
-            names = await writes.in_thread(repository.lawyer_names)
-            if context.spoken == lines.outcome_line(recorded, names):
-                update["outcome_heard"] = True
-            if context.spoken == lines.DANGER_LINE:
-                update["dangers_heard"] = state.get("dangers", 0)
+        update: dict[str, Any] = {}
         if unfinished := _unfinished(state["messages"]):
             # What it found was never written down, so nothing it could have undone still stands.
             update |= cut_off(state, unfinished)
@@ -87,14 +72,7 @@ class StartOfRun(AgentMiddleware[CallState, CallContext, Any]):
             text = {"text": last.text}
             log = writes.in_thread(repository.log, context.call_id, "said", text, self._firm.now)
             await shielded(log)
-        return update
-
-
-def offers_heard(state: CallState, heard: bool) -> dict[str, Any]:
-    """What was offered in the last reply counts only if that reply was heard in full."""
-    before, offered = state.get("heard", []), state.get("offered", [])
-    new = [option_id for option_id in offered if option_id not in before] if heard else []
-    return {"offered": [], "heard": [*before, *new]}
+        return update or None
 
 
 def _unfinished(messages: Sequence[AnyMessage]) -> list[ToolCall]:
@@ -130,42 +108,3 @@ def cut_off(state: CallState, unfinished: Sequence[ToolCall]) -> dict[str, Any]:
 def _add(names: list[str], name: str) -> None:
     if words(name) not in [words(known) for known in names]:
         names.append(name)
-
-
-class Stop(AgentMiddleware[CallState, CallContext, Any]):
-    """Ends the run once an outcome was recorded in it, without asking the model again."""
-
-    state_schema = CallState
-
-    def __init__(self, firm: Firm) -> None:
-        super().__init__()
-        self._firm = firm
-
-    @hook_config(can_jump_to=["end"])
-    async def abefore_model(
-        self, state: CallState, runtime: Runtime[CallContext]
-    ) -> dict[str, Any] | None:
-        if state.get("line"):  # a handover after an outcome
-            return {"jump_to": "end"}
-        if state.get("at_start"):
-            return None
-        outcome = self._firm.repository.outcome
-        recorded = await writes.in_thread(outcome, runtime.context.call_id)
-        return {"jump_to": "end"} if recorded else None
-
-
-class OfferedTools(AgentMiddleware[CallState, CallContext, Any]):
-    """After an outcome the model is offered only `handover`. This is a hint: every tool also
-    checks for itself."""
-
-    state_schema = CallState
-
-    async def awrap_model_call(
-        self,
-        request: ModelRequest[CallContext],
-        handler: Callable[[ModelRequest[CallContext]], Awaitable[ModelResponse[Any]]],
-    ) -> ModelResponse[Any]:
-        if request.state.get("at_start"):
-            only = [t for t in request.tools if getattr(t, "name", None) == "handover"]
-            request = request.override(tools=only)
-        return await handler(request)

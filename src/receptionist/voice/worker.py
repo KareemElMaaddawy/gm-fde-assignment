@@ -29,7 +29,7 @@ class VoiceCall:
     watch: SilenceWatch
 
     def greet(self) -> None:
-        # Through `say`, not the agent: a scripted line needs no model and no guard.
+        # Through `say`, not the agent: a scripted line needs no model.
         self.recorder.spoken(GREETING)
         self.session.say(GREETING)
 
