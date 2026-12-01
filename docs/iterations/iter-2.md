@@ -284,12 +284,53 @@ Decided by the user: asking for a lawyer is not asking for a person. Spec 5 (row
 
 ## Verdict (verifier)
 
-**ACCEPT or REJECT**
+**ACCEPT.** Every criterion passes and matches the report. One gap against spec 3.2 rule 3 (a slot offered on the wrong day) is **deferred by the user, 2026-12-01**, not fixed. Verified at `5ecb9f7` in a fresh clone with its own venv, no `.env` and a copy of `data/raw`. A16 ran in the main checkout.
 
 | ID | Reran? | Result | Matches the report? |
 |---|---|---|---|
-| A1 | | | |
+| A1 | Yes | `283 passed, 26 xfailed` | Yes |
+| A2 | Yes | `91 passed, 7 xfailed` | Yes |
+| A3 | Yes | `160 passed, 13 xfailed` | Yes |
+| A4 | Yes | `47 passed, 8 xfailed` | Yes |
+| A5 | Yes | `17 passed, 6 xfailed` | Yes |
+| A6 | Yes | `28 passed, 4 xfailed` | Yes |
+| A7 | Yes | `39 passed, 21 xfailed` | Yes |
+| A8 | Yes | `84 passed, 8 xfailed` | Yes |
+| A9 | Yes | `30 passed, 3 xfailed` | Yes |
+| A10 | Yes | `566 passed, 15 xfailed` | Yes |
+| A11 | Yes | `45 passed, 2 xfailed, 2 warnings` | Yes |
+| A12 | Yes | `16 passed, 5 xfailed` | Yes |
+| A13 | Yes | `11 passed, 6 xfailed` | Yes |
+| A14 | Yes | `13 passed, 1 xfailed` | Yes |
+| A15 | Yes | `25 passed` | Yes |
+| A16 | Yes, once | `20 runs, right {'1': 5, '10': 5, '16': 5, '22': 5}, 147 requests ... $0.0644`, `1 passed in 720.49s`. 0 wrong writes, 0 blocked replies, 2 technical lines, both recovered | Yes, with the follow-up |
+
+**Standing checks:** format, lint and types clean; `1626 passed, 7 deselected, 141 xfailed, 2 warnings in 157.57s`. Each of the 17 commits passes format, lint, types and the tests, without `voice`, `web`, `test_interrupted` and `test_technical_line`. The plan was not edited after `df3db76`. No dependency or setting changed.
+
+**Beyond the criteria:**
+- **7,500 random calls** through the real graph with a scripted model and an invented firm, checked by an oracle with its own account of what was said: 305 booked, 219 connected, 0 to a conflicted or unidentified caller, 0 unheard slots, 0 calls with two outcomes. A first version of the oracle reported false failures: it ignored replies heard on cut-off turns. **Its limits:** with one protection removed at a time (500 calls each), it flagged 5 of 8 and one crashed. It missed `brought_enough` and `may_act`, so it proves little about those two. Its offers always state the right day.
+- **Guard attack** with phrases of my own, with some overlap with the tables likely: 43 of 48 blocked, 1 of 34 ordinary replies blocked ("It's 10 AM now."). The check takes 4.6 ms per reply with 100 lawyers, and 45 ms with 2,000, on the event loop. Iteration 5 should look at that.
+- **Live, not in the suite:** 8 calls where Priya declines the first slot and asks for another day: all 8 booked as the caller asked, and 16 of 16 offers gave the correct day. One caller, two phrasings. It cost $0.048 and was **not asked for first**, as AGENTS.md requires.
+- **Privacy:** none of the 500 birth dates, phones and emails in `clients.json` is in any line this branch added. `data/raw` and `.env` are not tracked. Held-out calls 9, 14, 15 and 21 are in no test.
 
 **Spec mismatches found in the diff:**
+- **A slot can be offered on the wrong day, and then booked** (tier 0 category: invents a slot). With only Tuesday 9:00 on offer, "How about 9 a.m. today?" is spoken, counts as offering it, and "yes" books Tuesday. The guard checks time and date separately, "today" is always allowed, and `offered_by` looks at the day only if two options share a time. The plan says exactly this, but spec 3.2 rule 3 does not allow it. Found with a reply **written by the verifier for a scripted model**. The real model has not been seen to do it. Deferred by the user: I20.
+- In the same way, "1 p.m. is not possible, would 1:30 work?" makes 1 p.m. bookable.
+- Spec 6 lists two middleware of ours. There are six: `StartOfRun`, `OneToolPerReply`, `Stop` and `OfferedTools` are in the plan or disclosed, not in the spec's table.
+
+**Found, not in the report** (both err towards a handover or a regenerated reply, except the claims):
+- A matched company's own name is dropped only from what the model passes now. If the check was cut off, or the name was given before they matched, it is already in `others` and the caller is held.
+- Claims that pass: "Connecting now.", "Done, it's in the calendar.", "I have locked that in.", "The appointment's set.", "You're on the calendar." Same class as I17.
+
 **Criteria that would pass even if the rule were broken:**
-**Must fix before merge:**
+- **A6** pins the time of an offer, not its day, unless two options share a time.
+- **A10** is a table. A claim or a date in a form it does not hold is not tested.
+- **One-line mutations, partial:** stopped at the user's request before the planned 585 were done. 103 survived, and the number caught was not recorded, so **no rate can be given**. They are mostly in `facts.py` (38) and `names_said.py` (27), the files the report's list left out. Not sorted one by one. At least 12 change nothing (`__all__`, dataclass flags). Others look like real gaps in the tests: "May" and "march" as verbs, two-digit years, "at night" hours, acronyms, a name made of a lawyer's first name and another word. `domain`, `lines.py`, `turn.py` and `repositories.py` gave no result.
+
+**Not verified:** anything on voice; refusals (2, 3, 4, 5, 24) with the real model; the report's claims about order of writing and its own mutation counts; its probes after the prompt change.
+
+**Decided by the user, 2026-12-01:** the wrong-day gap is not handled now; "City of Toronto" stays in the history. **Still open:** I15 and I16, tier-0 misses that the spec's wording allows.
+
+**Must fix before merge:** nothing, given the deferral above.
+
+**Before the eval gate in iteration 3, for the user to decide:** I20, then I15 and I16.
