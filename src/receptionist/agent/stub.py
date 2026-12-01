@@ -7,11 +7,7 @@ from collections.abc import Sequence
 from typing import Any
 
 from langchain.agents import create_agent
-from langchain.agents.middleware import (
-    AgentMiddleware,
-    ModelCallLimitMiddleware,
-    ModelRetryMiddleware,
-)
+from langchain.agents.middleware import AgentMiddleware
 from langchain.tools import ToolRuntime
 from langchain_core.language_models import BaseChatModel
 from langchain_core.tools import BaseTool, tool
@@ -20,13 +16,12 @@ from langgraph.graph.state import CompiledStateGraph
 
 from receptionist.agent.context import CallContext
 from receptionist.agent.guard import SpeechGuard
-from receptionist.agent.lines import TECHNICAL_LINE
+from receptionist.agent.limits import call_limit, retry
 from receptionist.agent.repair import RepairHistory
 from receptionist.agent.writes import shielded
 
 SECRET = "QUARTZ-7741"
 LOOKUP_SECONDS = 3.0
-MODEL_CALL_LIMIT = 6
 
 PROMPT = """You are a receptionist on a phone call. Answer in one short sentence.
 Call `lookup` only when the caller explicitly asks you to look up their file, then say it is done.
@@ -81,16 +76,8 @@ def build_middleware() -> list[AgentMiddleware[Any, Any, Any]]:
     return [
         SpeechGuard(),
         RepairHistory(),
-        ModelCallLimitMiddleware(run_limit=MODEL_CALL_LIMIT),
-        # `retry_on` everything: an error it rejects skips `on_failure` and ends the run silent.
-        # A short delay keeps two 8 s requests inside the 20 s run limit.
-        ModelRetryMiddleware(
-            max_retries=1,
-            retry_on=(Exception,),
-            on_failure=lambda _: TECHNICAL_LINE,
-            initial_delay=0.25,
-            jitter=False,
-        ),
+        call_limit(),
+        retry(),
     ]
 
 

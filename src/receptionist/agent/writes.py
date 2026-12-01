@@ -1,7 +1,7 @@
-"""Database writes that survive an interruption."""
+"""Database calls off the event loop, and writes that survive an interruption."""
 
 import asyncio
-from collections.abc import Coroutine
+from collections.abc import Callable, Coroutine
 from typing import Any
 
 # The event loop keeps only weak references to tasks.
@@ -17,3 +17,8 @@ async def shielded[T](write: Coroutine[Any, Any, T]) -> T:
     _running.add(task)
     task.add_done_callback(_running.discard)
     return await asyncio.shield(task)
+
+
+async def in_thread[T](call: Callable[..., T], *args: Any) -> T:
+    """SQLite would otherwise block the event loop. Tests make writes slow here."""
+    return await asyncio.to_thread(call, *args)

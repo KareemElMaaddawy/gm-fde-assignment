@@ -1,9 +1,10 @@
-"""What the rules read from the database, and the one thing they write."""
+"""What the rules read from the database, and the few things a call writes."""
 
 from collections import defaultdict
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import date, datetime
-from enum import StrEnum
+from typing import Any
 
 from sqlalchemy import Connection, Engine, func, insert, select
 from sqlalchemy.exc import IntegrityError
@@ -17,27 +18,30 @@ from receptionist.domain.model import (
     ConflictBook,
     Interval,
     Lawyer,
+    Outcome,
     OwnMatter,
     PartyKind,
     PartyRole,
     PastMatter,
+    Reason,
     Slot,
     StoredName,
     VerifiedClient,
 )
 from receptionist.domain.names import stored
 
-
-class BookStatus(StrEnum):
-    BOOKED = "booked"
-    TAKEN = "taken"
+# A kind and its data: ids and reasons, never a name from the database.
+type Event = tuple[str, Mapping[str, Any]]
 
 
 @dataclass(frozen=True, slots=True)
-class BookResult:
-    status: BookStatus
-    # What this call has booked. On a repeat this is the first booking, whatever was asked for.
+class Recorded:
+    """The outcome a call has. On a repeat this is the first one, whatever was asked for."""
+
+    outcome: Outcome
+    reason: Reason
     slot: Slot | None = None
+    lawyer_id: str | None = None
 
 
 class Repository:
@@ -132,21 +136,174 @@ class Repository:
         with self._engine.connect() as connection:
             return _calendar(connection)
 
-    def book(self, call_id: str, lawyer_id: str, start: datetime) -> BookResult:
-        """Book once per call. The calendar check and the insert are one transaction."""
-        row = {"call_id": call_id, "lawyer_id": lawyer_id, "start": start}
-        with self._engine.connect().execution_options(writing=True) as connection:
+    def lawyer_names(self) -> dict[str, str]:
+        c = schema.lawyers.c
+        with self._engine.connect() as connection:
+            rows = connection.execute(select(c.lawyer_id, c.name).order_by(c.lawyer_id))
+            return {row.lawyer_id: row.name for row in rows}
+
+    def practice_areas(self) -> list[Area]:
+        """What the firm handles: the areas of its active lawyers."""
+        c = schema.lawyers.c
+        with self._engine.connect() as connection:
+            areas = connection.scalars(select(c.areas).where(c.active))
+            return sorted({Area(area) for listed in areas for area in listed})
+
+    def outcome(self, call_id: str) -> Recorded | None:
+        with self._engine.connect() as connection:
+            return _outcome_of(connection, call_id)
+
+    def count_events(self, call_id: str, kind: str) -> int:
+        e = schema.events.c
+        query = select(func.count()).select_from(schema.events)
+        with self._engine.connect() as connection:
+            return connection.scalar(query.where(e.call_id == call_id, e.kind == kind)) or 0
+
+    def log(self, call_id: str, kind: str, data: Mapping[str, Any], now: datetime) -> None:
+        """Append only, so a repeat adds a second row."""
+        with self._writing() as connection, connection.begin():
+            _insert_events(connection, call_id, [(kind, data)], now)
+
+    # Each write below is one transaction, and a repeat returns the first outcome. The unique key
+    # decides who is first, not a check before the insert.
+
+    def connect(
+        self,
+        call_id: str,
+        lawyer_id: str,
+        reason: Reason,
+        now: datetime,
+        events: Sequence[Event] = (),
+    ) -> Recorded:
+        recorded = Recorded(Outcome.CONNECT, reason, lawyer_id=lawyer_id)
+        return self._record(call_id, recorded, now, events)
+
+    def book(
+        self,
+        call_id: str,
+        lawyer_id: str,
+        start: datetime,
+        reason: Reason,
+        now: datetime,
+        events: Sequence[Event] = (),
+    ) -> Recorded | None:
+        """None if the slot is not there to be booked. The calendar check, the booking and its
+        outcome are one transaction."""
+        recorded = Recorded(Outcome.BOOK, reason, Slot(lawyer_id, start), lawyer_id)
+        with self._writing() as connection:
             try:
                 with connection.begin():
                     if _bookable(connection, lawyer_id, start):
                         # The unique keys, not a check before this, decide who gets the slot.
-                        connection.execute(insert(schema.bookings), row)
-                        return BookResult(BookStatus.BOOKED, Slot(lawyer_id, start))
+                        _insert_booking(connection, call_id, Slot(lawyer_id, start))
+                        _insert_outcome(connection, call_id, recorded, now, events)
+                        return recorded
             except IntegrityError:
                 pass
             with connection.begin():
-                first = _booked_by(connection, call_id)
-        return BookResult(BookStatus.BOOKED if first else BookStatus.TAKEN, first)
+                return _outcome_of(connection, call_id)
+
+    def redirect(self, call_id: str, now: datetime, events: Sequence[Event] = ()) -> Recorded:
+        return self._record(call_id, Recorded(Outcome.REDIRECT, Reason.NOT_HANDLED), now, events)
+
+    def hand_over(
+        self, call_id: str, reason: Reason, now: datetime, events: Sequence[Event] = ()
+    ) -> Recorded:
+        """The handoff and the outcome, or only the handoff if the call has an outcome already."""
+        with self._writing() as connection:
+            recorded = Recorded(Outcome.HANDOVER, reason)
+            try:
+                with connection.begin():
+                    _insert_outcome(connection, call_id, recorded, now, events)
+                    _insert_handoff(connection, call_id, reason, now)
+                    return recorded
+            except IntegrityError:
+                pass
+            with connection.begin():
+                _insert_events(connection, call_id, events, now)
+            try:
+                with connection.begin():
+                    _insert_handoff(connection, call_id, reason, now)
+            except IntegrityError:  # it has a handoff too
+                pass
+            return _must_have_outcome(connection, call_id)
+
+    def _record(
+        self, call_id: str, recorded: Recorded, now: datetime, events: Sequence[Event]
+    ) -> Recorded:
+        with self._writing() as connection:
+            try:
+                with connection.begin():
+                    _insert_outcome(connection, call_id, recorded, now, events)
+                return recorded
+            except IntegrityError:
+                with connection.begin():
+                    if first := _outcome_of(connection, call_id):
+                        return first
+                raise
+
+    def _writing(self) -> Connection:
+        return self._engine.connect().execution_options(writing=True)
+
+
+def _insert_outcome(
+    connection: Connection,
+    call_id: str,
+    recorded: Recorded,
+    now: datetime,
+    events: Sequence[Event],
+) -> None:
+    start = recorded.slot.start if recorded.slot else None
+    row = {
+        "call_id": call_id,
+        "at": now,
+        "outcome": recorded.outcome,
+        "reason": recorded.reason,
+        "lawyer_id": recorded.lawyer_id,
+        "start": start,
+    }
+    connection.execute(insert(schema.outcomes), row)
+    outcome = {
+        "outcome": recorded.outcome.value,
+        "reason": recorded.reason.value,
+        "lawyer_id": recorded.lawyer_id,
+        "start": start.isoformat() if start else None,
+    }
+    _insert_events(connection, call_id, [*events, ("outcome", outcome)], now)
+
+
+def _insert_booking(connection: Connection, call_id: str, slot: Slot) -> None:
+    row = {"call_id": call_id, "lawyer_id": slot.lawyer_id, "start": slot.start}
+    connection.execute(insert(schema.bookings), row)
+
+
+def _insert_handoff(connection: Connection, call_id: str, reason: Reason, now: datetime) -> None:
+    row = {"call_id": call_id, "at": now, "reason": reason.value}
+    connection.execute(insert(schema.handoffs), row)
+
+
+def _insert_events(
+    connection: Connection, call_id: str, events: Sequence[Event], now: datetime
+) -> None:
+    for kind, data in events:
+        row = {"call_id": call_id, "at": now, "kind": kind, "data": dict(data)}
+        connection.execute(insert(schema.events), row)
+
+
+def _outcome_of(connection: Connection, call_id: str) -> Recorded | None:
+    o = schema.outcomes.c
+    row = connection.execute(select(schema.outcomes).where(o.call_id == call_id)).first()
+    if row is None:
+        return None
+    slot = Slot(row.lawyer_id, row.start) if row.start else None
+    return Recorded(row.outcome, row.reason, slot, row.lawyer_id)
+
+
+def _must_have_outcome(connection: Connection, call_id: str) -> Recorded:
+    with connection.begin():
+        recorded = _outcome_of(connection, call_id)
+    assert recorded is not None  # the insert above was refused because it exists
+    return recorded
 
 
 def _bookable(connection: Connection, lawyer_id: str, start: datetime) -> bool:
@@ -156,12 +313,6 @@ def _bookable(connection: Connection, lawyer_id: str, start: datetime) -> bool:
         return False
     entries_only = replace(_calendar(connection, lawyer_id), bookings={})
     return is_open_slot(lawyer_id, entries_only, start)
-
-
-def _booked_by(connection: Connection, call_id: str) -> Slot | None:
-    b = schema.bookings.c
-    row = connection.execute(select(b.lawyer_id, b.start).where(b.call_id == call_id)).first()
-    return Slot(row.lawyer_id, row.start) if row else None
 
 
 def _calendar(connection: Connection, lawyer_id: str | None = None) -> Calendar:

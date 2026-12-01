@@ -84,8 +84,8 @@ class LoadReport:
 def load(raw_dir: Path, engine: Engine, *, reset: bool) -> LoadReport:
     """Replace what the files provide, in one transaction.
 
-    Bookings, events and handoffs come from calls. If there are any, nothing happens without
-    `reset`, which deletes them too.
+    Bookings, events, handoffs and outcomes come from calls. If there are any, nothing happens
+    without `reset`, which deletes them too.
     """
     raw_lawyers = _read(raw_dir / "lawyers.json", list[RawLawyer])
     raw_clients = _read(raw_dir / "clients.json", list[RawClient])

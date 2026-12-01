@@ -9,7 +9,7 @@ from collections.abc import Sequence
 import pytest
 
 from receptionist.domain import conflict, names
-from receptionist.domain.conflict import check_conflict
+from receptionist.domain.conflict import check_conflict, drop_own_company
 from receptionist.domain.model import (
     Caller,
     ConflictBook,
@@ -263,6 +263,69 @@ def test_kind(caller: str, others: list[str], kind: ConflictKind | None) -> None
     assert check_conflict(Caller((caller,)), others, BOOK, Limits()).kind is kind
 
 
+# Incomplete: never clear, and held wins.
+
+
+@pytest.mark.parametrize(
+    "other", ["Arun", "Mrs. Holloway", "my husband Paul Holloway", "Uber", "Inc."]
+)
+def test_an_incomplete_other_side_is_never_clear(other: str) -> None:
+    assert gate(INNOCENT, [other]) is Gate.INCOMPLETE
+    assert gate(client(INNOCENT), [other]) is Gate.INCOMPLETE
+    assert gate(INNOCENT, ["Paul Holloway", other]) is Gate.INCOMPLETE
+    assert gate(INNOCENT, [other, "Paul Holloway"]) is Gate.INCOMPLETE
+
+
+@pytest.mark.parametrize("other", ["Arun Holloway", "Uber Inc.", "City of Eastmoor", "the Crown"])
+def test_nearest_complete_other_side_is_clear(other: str) -> None:
+    assert gate(INNOCENT, [other]) is Gate.CLEAR
+
+
+@pytest.mark.parametrize(
+    "others",
+    [
+        ["Northgate"],  # one word, but part of a client's name
+        ["Halton"],
+        ["Harwood"],
+        ["Arun", "Nina Osgood"],
+        ["Nina Osgood", "Arun"],
+        ["the company", "Halton Fabrication"],
+    ],
+)
+def test_held_wins_over_incomplete(others: list[str]) -> None:
+    assert gate(INNOCENT, others) is Gate.HELD
+
+
+def test_a_held_caller_wins_over_an_incomplete_other_side() -> None:
+    assert gate("Zoe Marlowe", ["Arun"]) is Gate.HELD
+
+
+def test_incomplete_has_no_kind() -> None:
+    result = check_conflict(Caller((INNOCENT,)), ["Arun"], BOOK, Limits())
+    assert result.kind is None
+
+
+# The caller's own company, passed as the other side.
+
+HALTON = client("Halton Fabrication Ltd.", kind=COMPANY)
+
+
+@pytest.mark.parametrize(
+    "own", ["Halton Fabrication", "The Halton Fabrication Inc.", "halton fabrication"]
+)
+def test_a_matched_companys_own_name_is_dropped(own: str) -> None:
+    assert drop_own_company(HALTON, [own, "Paul Holloway"]) == ["Paul Holloway"]
+
+
+@pytest.mark.parametrize("other", ["Halton", "Halten Fabrication", "Halton Fabrication Group", ""])
+def test_part_of_it_or_a_near_name_is_kept(other: str) -> None:
+    assert drop_own_company(HALTON, [other]) == [other]
+
+
+def test_a_person_has_no_own_company() -> None:
+    assert drop_own_company(client("Nina Osgood"), ["Nina Osgood"]) == ["Nina Osgood"]
+
+
 # Mutants.
 
 
@@ -292,3 +355,19 @@ def test_mutant_partial_name_earns_own_matter_treatment(monkeypatch: pytest.Monk
 
     monkeypatch.setattr(conflict, "_on_file", generous)
     test_a_partial_own_matter_name_that_also_fits_another_client_is_held()
+
+
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="mutant: incomplete wins over held")
+@pytest.mark.parametrize("others", [["Northgate"], ["Arun", "Nina Osgood"]])
+def test_mutant_incomplete_wins_over_held(
+    others: list[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    real = conflict._others_conflict
+    monkeypatch.setattr(
+        conflict,
+        "_others_conflict",
+        lambda caller, names_, *rest: (
+            None if any(names.incomplete(n) for n in names_) else real(caller, names_, *rest)
+        ),
+    )
+    test_held_wins_over_incomplete(others)

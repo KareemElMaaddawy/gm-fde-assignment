@@ -5,6 +5,7 @@ are under test.
 """
 
 import asyncio
+import contextlib
 import time
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
@@ -21,6 +22,7 @@ from pydantic import SecretStr
 
 from receptionist.agent.context import CallContext
 from receptionist.agent.guard import SpeechGuard
+from receptionist.agent.limits import MODEL_CALL_LIMIT
 from receptionist.agent.lines import TECHNICAL_LINE
 from receptionist.agent.model import build_model
 from receptionist.agent.stub import StubStore, build_middleware, build_stub_agent
@@ -28,6 +30,7 @@ from receptionist.settings import Settings
 from receptionist.voice import session as voice_session
 from receptionist.voice.session import ReceptionistAgent
 from tests.agent.fakes import Caller, Graph, ScriptedModel, call_tool
+from tests.agent.firm import Talk, check
 
 RUN_LIMIT_S = 20.0
 
@@ -212,6 +215,92 @@ async def test_mutant_no_on_failure() -> None:
         graph = graph_for(settings, middleware=[*kept, retry])
         spoken, _ = await spoken_in_session(graph, settings)
     assert spoken == TECHNICAL_LINE
+
+
+# Carried over from iteration 0: what is asked of the provider, and what is stored.
+
+
+async def requested(**kwargs: Any) -> dict[str, Any]:
+    """The body the provider receives for one request."""
+    bodies: list[dict[str, Any]] = []
+
+    async def answer(request: web.Request) -> web.StreamResponse:
+        bodies.append(await request.json())
+        return web.json_response({"error": {"code": 400, "message": "seen"}}, status=400)
+
+    async with provider(answer) as settings:
+        model = build_model(settings)
+        for name in kwargs.get("without", []):
+            setattr(model, name, None)
+        with contextlib.suppress(Exception):
+            await model.ainvoke("hello")
+    return bodies[0]
+
+
+async def asks_for_low_effort(**kwargs: Any) -> None:
+    assert (await requested(**kwargs)).get("reasoning") == {"effort": "low"}
+
+
+async def asks_for_required_parameters(**kwargs: Any) -> None:
+    assert (await requested(**kwargs)).get("provider") == {"require_parameters": True}
+
+
+async def test_the_request_asks_for_low_effort() -> None:
+    await asks_for_low_effort()
+
+
+async def test_the_request_requires_its_parameters() -> None:
+    await asks_for_required_parameters()
+
+
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="mutant: no reasoning effort")
+async def test_mutant_no_reasoning_effort() -> None:
+    await asks_for_low_effort(without=["reasoning"])
+
+
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="mutant: parameters not required")
+async def test_mutant_parameters_not_required() -> None:
+    await asks_for_required_parameters(without=["openrouter_provider"])
+
+
+async def stored_after_the_call_limit(middleware: list[Any] | None = None) -> None:
+    talk = Caller(looping_graph(middleware))
+    spoken = await talk.say("hello")
+    config: Any = {"configurable": {"thread_id": "call-1"}}
+    messages = (await talk._adapter._graph.aget_state(config)).values["messages"]  # type: ignore[attr-defined]
+    assert spoken == TECHNICAL_LINE
+    assert messages[-1].content == spoken
+    said = [m.content for m in messages if m.type == "ai" and m.content]
+    assert said == [TECHNICAL_LINE]
+
+
+async def test_after_the_call_limit_history_holds_what_was_spoken() -> None:
+    await stored_after_the_call_limit()
+
+
+async def test_after_the_call_limit_with_the_real_agent(talk: Talk) -> None:
+    calls = [check() for _ in range(MODEL_CALL_LIMIT + 2)]
+    assert await talk.say("hello", *calls) == TECHNICAL_LINE
+    assert len(talk.model.requests) == MODEL_CALL_LIMIT == 6
+    said = [m.content for m in talk.messages if m.type == "ai" and m.content]
+    assert said == [TECHNICAL_LINE]
+
+
+class ForgetfulGuard(SpeechGuard):
+    """Speaks the right text and leaves the stored message as it was."""
+
+    async def aafter_agent(self, state: Any, runtime: Any) -> dict[str, Any] | None:
+        update = await super().aafter_agent(state, runtime) or {}
+        update.pop("messages", None)
+        return update or None
+
+
+@pytest.mark.xfail(
+    strict=True, raises=AssertionError, reason="mutant: stored message not rewritten"
+)
+async def test_mutant_the_stored_message_is_not_rewritten() -> None:
+    _, *rest = build_middleware()
+    await stored_after_the_call_limit([ForgetfulGuard(), *rest])
 
 
 async def test_a_failed_turn_does_not_poison_the_next() -> None:
