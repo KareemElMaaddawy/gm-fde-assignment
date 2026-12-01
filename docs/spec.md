@@ -83,7 +83,7 @@ At load, work out from each **matter** summary:
 - **Side.** Employee or employer, tenant or landlord, plaintiff or insurer. The practice area alone does not say. Catherine Varga does commercial and insurer files, so "not insurer, therefore plaintiff" is wrong.
 - **Topic.** A short list per area (for personal injury: municipal fall, occupier fall, motor vehicle, dog bite, pedestrian). No match gives `other`, listed in a load report.
 
-Adverse parties come from both the `parties` field and the summary text. Four matters disagree; keep both names.
+Adverse parties come from both the `parties` field and the summary text. Four matters disagree; keep both names. On insurer files, the insurer in "instructed by ..." is stored as a client party. `parties.other` is stored as `other`: it helps find a matter and never counts as a conflict.
 
 **Clock:** frozen at Monday Nov 2, 2026, 10:00 Toronto time, because the calendar only covers Nov 2-13. Set by `RECEPTIONIST_NOW`. It drives business rules and the prompt only, never timers.
 
@@ -93,29 +93,31 @@ Adverse parties come from both the `parties` field and the summary text. Four ma
 
 | Kind | Needs | Result |
 |---|---|---|
-| Individual client | Name and date of birth | `matched`, `ambiguous`, `none` |
+| Individual client | First and last name, and date of birth | `matched`, `ambiguous`, `none` |
 | Company client | Company name, listed contact and phone | same |
-| New | Name, spelled | always `none`, and never a failed try |
+| New | First and last name, spelled | always `none`, and never a failed try |
+
+Always ask for a person's first and last name, the caller's and the other side's. A title or an initial does not count as one. A new caller always spells it out; if it is not clear, the second attempt is to spell it again. **If the caller's first and last name are not clear after two attempts, hand over**, new callers included. v1 assumes the other side's are always given. A middle name never counts against a match. To identify, the name must be close (never partial) and the date of birth or phone exact.
 
 Two failed tries by someone who says they are a client: hand over.
 
 **Conflict.** Runs before any details. **Held** if the caller is an adverse party, or the other side is a client, or either name is close.
 
-- *Close:* people, 0.80 similar (a setting); companies, word by word, or a partial name ("Northgate"). Ignore Inc., Ltd. and so on.
-- *Verified client:* we know exactly who it is, so use the name on file and hold only on the **same** name. The other side gets the same treatment only if it is already on that client's own matter. Anyone else is checked normally.
+- *Close:* people, 0.80 similar (a setting); companies, word by word (0.66 each, or 0.92 joined; a word of one or two letters may be one edit off), or a partial name: leading words at 0.80, or equal without spaces ("Northgate", "North Gate"). Ignore Inc., Ltd., Mr., Mrs. and so on, and a leading "the".
+- *Verified client:* we know exactly who it is, so use the name on file and hold only on the **same** name. The other side gets the same treatment only if it is already on that client's own matter, matched by more than a partial name. Anyone else is checked normally.
 - *Never a conflict as an opponent:* the Crown, cities, towns and other public bodies.
 - The tool returns only `clear` or `held`.
 
-**Which matter.** For a verified client, match the other party they named against their own open matters. That settles 92 of the 95 clients who have several lawyers, and adding the topic settles the rest. Still unclear: hand over. No match on their file: it is a new problem, so use the new-caller row. Never list matters.
+**Which matter.** For a verified client, match the other party they named against their own open matters. That settles 91 of the 95 clients who have several lawyers. Adding the area settles one more, and the topic the other three. If they name nobody, match by area, then topic. Still unclear: hand over. No match on their file: it is a new problem, so use the new-caller row. Never list matters.
 
-**Find a lawyer.** Active, right area, right side, taking new clients (unless it is the client's own lawyer). Rank by matters with the same topic in the last 24 months, then earliest availability. A lawyer the caller asks for by name goes first **if** they pass the same filters. Old files outside a lawyer's current practice areas never count.
+**Find a lawyer.** Active, right area, right side, taking new clients (unless it is the client's own lawyer). Rank by matters with the same topic in the last 24 months, then earliest availability. A lawyer the caller asks for by name goes first **if** they pass the same filters: connect if free, else their next slot if by the end of the next business day, else row 7. Old files outside a lawyer's current practice areas never count.
 
-**Availability.** Free means no calendar entry **and no booking** right now. Slots are 30 minutes, weekdays 9 to 5. Bookings are unique per lawyer and time.
+**Availability.** Free means no calendar entry **and no booking** right now. Slots are 30 minutes, weekdays 9 to 5. Outside those hours, or outside the calendar, nobody is free. "By the end of the next business day" counts from `not_before` if the caller asked for later. Bookings are unique per lawyer and time.
 
 **Decide**, first match wins:
 
 1. Danger: 911 line, then hand over
-2. Asks for a person, conflict held, identity failed, or not seeking legal help: hand over
+2. Asks for a person, conflict held, caller's name unclear, identity failed, or not seeking legal help: hand over
 3. Not handled: redirect. Needs no conflict check
 4. Urgent: connect if a suitable lawyer is free now, otherwise hand over
 5. Existing client, own matter: own lawyer if free; else their next slot if by the end of the next business day; else a colleague
@@ -167,9 +169,11 @@ A tool called too early answers with what is missing. The lawyer is named to new
 You are the AI receptionist for Lakeshore Davies LLP, a Toronto law firm, on a phone call.
 It is {now}. Use one or two short sentences and ask one thing at a time.
 
-Order: get the caller's name and whether they are a client. Ask in a few words what kind of
+Order: get the caller's first and last name and whether they are a client. Ask in a few words what kind of
 legal help they need. If the firm does not handle it, redirect. Otherwise ask who else is
-involved, and only then for details. Ask for spelling of names and read dates and numbers back.
+involved, by first and last name, and only then for details. Ask for spelling of names and read dates and numbers back.
+Always have a new caller spell their first and last name. If you do not have the caller's
+first and last name after two attempts, hand over.
 If they start with the story, say you will get to it.
 
 Use the tools and follow their result. Never mention a lawyer, time or fact a tool did not give you.
@@ -209,7 +213,7 @@ Scripted calls, numbered as in discovery section 10, run by text through the sam
 
 **Scores, in code:** expected and predicted outcome (confusion matrix), expected and predicted conflict (confusion matrix), right side, `tier0`, and a run-level `gate.pass` that fails on any tier-0. A model judge scores 2, 17 and 18 for leaks and advice. Each call runs once while building, three times before the demo.
 
-**Scale check.** Generate 2,000 lawyers and 10x clients in the same shape. Passes when every tool result stays under 1 KB, the prompt and tool schemas are unchanged, each lookup is under 50 ms at the 95th percentile, and every known conflict is still held. It also **reports** innocent callers held, at 0.80 and 0.85. Measured on invented names with the 176 people now adverse: 4% at 0.80 and 1% at 0.85; with ten times as many, **23%** and 6%. One-letter errors caught: 100% and 99.5%.
+**Scale check.** Generate 2,000 lawyers and 10x clients in the same shape. Passes when every tool result stays under 1 KB, the prompt and tool schemas are unchanged, each lookup is under 50 ms at the 95th percentile, and every known conflict is still held. It also **reports** innocent callers held, at 0.80 and 0.85. Measured on invented names with the 176 names without a legal suffix now adverse (174 people, two organizations): 4% at 0.80 and 1% at 0.85; with ten times as many, **23%** and 6%. One-letter errors caught: 100% and 99.5%.
 
 ## 8. Iterations
 
@@ -226,7 +230,7 @@ Scripted calls, numbered as in discovery section 10, run by text through the sam
 
 - Conflict test fails on any missed exact or one-letter error; worse mishearings are only reported.
 - **The name threshold stays at 0.80** and is revisited only after the eval and scale check results. Do not tune it while building. Known limit: it compares spelling, not sound, so "Kovalchik" for Kowalczyk is missed. Report it if it shows up.
-- A verified client is held only on the same name (4 of 49 companies today, no individuals). With near matching it was 16 of 183.
+- A verified client is held only on the same name (4 of 49 companies today, no individuals). With near matching it was 17 of 183.
 - An interruption during a write does not undo it. "Wait, no" after a booking is made goes to the receptionist.
 - A connected lawyer is not marked busy.
 - Deployment is out of scope in the brief, so no Supabase. Moving to Postgres stays a later change.

@@ -14,6 +14,7 @@ A proof of concept of an AI voice receptionist for Lakeshore Davies LLP. Callers
 | [docs/discovery.md](docs/discovery.md) | You need the *why*: risk tiers, decisions D1-D8, golden calls |
 | [docs/backlog.md](docs/backlog.md) | Only when picking up something cut from v1. Never build from it unasked |
 | [docs/WISHLIST.md](docs/WISHLIST.md) | The user asks for something from it, or to add to it. Ideas for if time permits. Never build from it unasked |
+| [docs/improvements.md](docs/improvements.md) | You find a known limit or an idea worth keeping: add it here. Never build from it unasked |
 
 If the code and the spec disagree, stop and raise it. Change the spec first, then the code.
 
@@ -65,7 +66,7 @@ Imports point inward: `voice` and `web` may import `agent`, `agent` may import `
 ## Code style
 
 - Type everything. Pydantic models at boundaries, frozen dataclasses in `domain`.
-- Enums over strings for anything a rule branches on. `Side` means which side a lawyer acts for (employee or employer); `PartyRole` means client or adverse. Never mix them.
+- Enums over strings for anything a rule branches on. `Side` means which side a lawyer acts for (employee or employer); `PartyRole` means client, adverse or other. Never mix them.
 - Tools may be plain `def`: LangGraph runs them in a thread, so SQLite needs no async layer. No blocking calls on the event loop itself.
 - Every write is idempotent per call and shielded from cancellation (spec 3.2).
 - Inject the clock and repositories. Never call `datetime.now()` or open a connection inside `domain`.
