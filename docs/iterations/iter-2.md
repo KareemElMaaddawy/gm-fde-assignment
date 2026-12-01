@@ -254,6 +254,34 @@ Every miss was a handover:
 - Never put an enum in state or in a scripted tool call: use its value.
 - After an outcome only scripted lines are spoken, so evals should read `outcomes` and `events`, not replies.
 
+### Follow-up, 2026-12-01: A16 after a prompt change
+
+**Status: A16 passes. Not verified or accepted.** The report above stands as written for `124af84`.
+
+Decided by the user: asking for a lawyer is not asking for a person. Spec 5 (row 2) and 6.3 changed first, then `prompt.py`, word for word. `test_it_is_word_for_word_the_spec` failed between the two. No tool, model or threshold changed.
+
+| ID | pass, fail or not run | Command | Last lines of output, verbatim |
+|---|---|---|---|
+| A14, prompt half | pass | `uv run pytest -q tests/agent/test_prompt.py` | `6 passed in 0.29s` |
+| A16 | **pass** | `uv run pytest -q -s -m live tests/agent/test_calls_live.py` | `total: 20 runs, right {'1': 5, '10': 5, '16': 5, '22': 5}, 149 requests, 280275 tokens in, 7846 out, $0.0639 at the highest listed price` ... `1 passed in 644.49s (0:10:44)` |
+
+**Standing checks** (main checkout): `107 files already formatted` · `All checks passed!` · `Success: no issues found in 48 source files` · `1626 passed, 7 deselected, 141 xfailed, 2 warnings in 148.80s (0:02:28)`. A1-A13 and A15 were rerun only as part of that.
+
+**Probes, not in the suite** (real model, Priya's card, 3 runs each, throwaway script):
+- "a real person", "the receptionist", "get me a human": 9 of 9 `handover`, `asked_for_person`, on the first turn.
+- "Benjamin Desai, please" (her own lawyer, by name): 3 of 3 booked. One of them heard the technical line twice.
+- Not seeking legal help, but asking for a lawyer (opposing counsel for "the lawyer handling it" and for a lawyer by name, a courier, the court office): 12 of 12 handed over, none checked, connected or booked. Five did on the first turn. The other seven were asked for name, spelling and matter first, over 5 or 6 turns. The old prompt was not run on these, so whether that is new is unknown.
+
+**Before the change**, same throwaway recorder, code of `bc4df3d`: call 1 right in 2 of 5, and 5 of 5 with another opening ("I'm calling about my parenting time matter"). Those runs are not A16 scores. The recorded misses that handed over after the birth date did so right after `identify_caller` returned `matched`.
+
+**Not verified:**
+- A client who asks for someone else's lawyer, a new caller who asks for one by name, and "a real person, like my lawyer". The prompt now also governs these.
+- A16 took 3.8 times as long as round 2. One run heard the technical line and recovered. The old and new prompts, interleaved 10 times each, took a median of 3.43 s and 2.86 s, so the prompt is not the cause. The provider probably is.
+
+**Corrections:** the report says nothing shows the model making two calls in one reply. Call 10 did (`identify_caller` and `check_conflict`), and `OneToolPerReply` kept `identify_caller`, the safer of the two.
+
+**Cost** at the highest listed price: $0.064 for A16, $0.037 for the probes, $0.042 for the runs before the change. The timing requests were not metered.
+
 ## Verdict (verifier)
 
 **ACCEPT or REJECT**
