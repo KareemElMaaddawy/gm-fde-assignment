@@ -210,6 +210,8 @@ class Identity:
 class Gate(StrEnum):
     CLEAR = "clear"
     HELD = "held"
+    # A name on the other side could not be checked. Never clear.
+    INCOMPLETE = "incomplete"
 
 
 class ConflictKind(StrEnum):

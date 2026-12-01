@@ -44,6 +44,25 @@ _PUBLIC_BODY = re.compile(
     r"|district|province|government|ministry) of \S"
 )
 
+# Words that describe someone instead of naming them. Compared on whole words, with hyphens both
+# split and joined. Measured on the real names: do not change a list without measuring again.
+# "son", "man", "guy", "child" and "friend" are real names, so they are not here.
+_RELATIONS = frozenset(
+    "my our his her their your husband wife spouse partner ex exhusband exwife expartner exspouse"
+    " fiance fiancee boyfriend girlfriend mother father mom mum dad parent parents brother sister"
+    " sibling daughter stepson stepdaughter aunt uncle cousin niece nephew grandmother grandfather"
+    " boss manager supervisor employer employee landlord landlady tenant neighbor neighbour"
+    " roommate coworker colleague owner former".split()
+)
+# These are part of real company names, so two other words make the name complete.
+_DESCRIBING = frozenset(
+    "company companies corporation firm business organization bank store shop restaurant insurer"
+    " insurance person people someone somebody nobody unknown other party parties side driver"
+    " hospital school building management property work name factory office no none one not sure"
+    " i dont know him them they it".split()
+)
+_ENOUGH_WORDS = 2
+
 
 def _tokens(name: str) -> list[str]:
     text = unicodedata.normalize("NFKD", name.lower().replace("&", " and ").translate(_PLAIN))
@@ -81,6 +100,35 @@ def name_unclear(attempts: Sequence[str]) -> bool:
     """True once the caller has had two attempts and neither gave a first and last name."""
     tried = attempts[:ATTEMPTS]
     return len(tried) == ATTEMPTS and all(full_name(name) is None for name in tried)
+
+
+def incomplete(name: str) -> bool:
+    """A name on the other side that cannot be checked: part of a name, or a description."""
+    if is_public_body(name):
+        return False
+    tokens = _tokens(name)
+    parts = [*_tokens(name.replace("-", " ")), *tokens]
+    if _described_by_relation(parts):
+        return True
+    if not _DESCRIBING.isdisjoint(parts):
+        return len(_naming_words(tokens)) < _ENOUGH_WORDS
+    if has_legal_suffix(name):
+        return _only_suffixes(tokens)
+    return full_name(name) is None
+
+
+def _described_by_relation(parts: Sequence[str]) -> bool:
+    return not _RELATIONS.isdisjoint(parts)
+
+
+def _naming_words(tokens: Sequence[str]) -> list[str]:
+    ignored = _DESCRIBING | _TITLES | _LEGAL_SUFFIXES | _MORE_SUFFIXES | {"the"}
+    # One letter is an initial, or the "a" in "a company".
+    return [word for word in tokens if word not in ignored and len(word) > 1]
+
+
+def _only_suffixes(tokens: Sequence[str]) -> bool:
+    return all(word in _LEGAL_SUFFIXES | _MORE_SUFFIXES | {"the"} for word in tokens)
 
 
 def is_public_body(name: str) -> bool:

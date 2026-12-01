@@ -7,6 +7,7 @@ from receptionist.domain.model import Limits, PartyKind, PersonName
 from receptionist.domain.names import (
     close,
     full_name,
+    incomplete,
     is_public_body,
     name_unclear,
     party_kind,
@@ -234,3 +235,138 @@ def test_party_kind(name: str, kind: PartyKind) -> None:
 def test_mutant_middle_name_compared(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(names, "_first_and_last", lambda name: name)
     test_middle_name_never_counts_against_a_match("Zoe Alexandra Marlowe")
+
+
+# Incomplete: a name on the other side that cannot be checked.
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        # No first and last name.
+        "Arun",
+        "Mrs. Raghunathan",
+        "Priya R.",
+        "P. Raghunathan",
+        "Uber",
+        "Northgate",
+        "",
+        # A relation word anywhere, whatever else is there.
+        "my husband",
+        "my husband Arun Raghunathan",
+        "Arun Raghunathan, my husband",
+        "Arun Raghunathan husband",
+        "my ex-husband Arun Raghunathan",
+        "ex-husband Arun Raghunathan",
+        "the ex Arun Raghunathan",
+        "co-worker Nina Osgood",
+        "coworker Nina Osgood",
+        "my mother-in-law Nina Osgood",
+        "Nina Osgood's landlord",
+        "former employer Acme Foods Inc.",
+        "my employer Acme Foods Inc.",
+        "fiancé Arun Raghunathan",
+        "our neighbour Nina Osgood",
+        # A describing word without two other words.
+        "the company",
+        "the company Halton",
+        "Halton company",
+        "Halton people",
+        "Halton store",
+        "the Halton firm",
+        "Halton building",
+        "Halton Company Inc.",
+        "a company Halton",
+        "Royal Bank",
+        "Company Inc.",
+        "Insurance Company Ltd.",
+        "the other side",
+        "the other driver Osgood",
+        "someone",
+        "someone Jean-Luc",  # a hyphen does not make two words
+        "Mr. Osgood's company",
+        "no one",
+        "nobody",
+        "none",
+        "I don't know",
+        "not sure",
+        "them",
+        # Nothing but a legal suffix.
+        "Inc.",
+        "Ltd.",
+        "The Inc.",
+        "Co.",
+        "Limited Inc.",
+    ],
+)
+def test_incomplete(name: str) -> None:
+    assert incomplete(name)
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "Arun Raghunathan",
+        "Mrs. Priya Raghunathan",
+        "Priya Anne Raghunathan",
+        "Petra Ho",
+        "Zyzzyva Inc.",
+        "Uber Inc.",
+        "Uber Canada",
+        "Acme Foods",
+        "Halton Fabrication",
+        "Royal Bank of Canada",
+        "Maple Leaf Insurance",
+        "Osgood Holloway Company",
+        # A public body never is, described or not.
+        "City of Westhaven",
+        "the Crown",
+        "Corporation of the City of Westhaven",
+        # Real names that look like relation words.
+        "Jae Son",
+        "Chai Man",
+        "Guy Osgood",
+        "Lee Child",
+        "Nina Friend",
+        # Words that only begin like one on the lists.
+        "Myra Bossman",
+        "Nina Banks",
+        "Nina Mumford",
+        # Known limit I4: a sentence around a full name.
+        "Nina Osgood from work",
+    ],
+)
+def test_not_incomplete(name: str) -> None:
+    assert not incomplete(name)
+
+
+def mutant(test: str, monkeypatch: pytest.MonkeyPatch, **changed: object) -> None:
+    for name, value in changed.items():
+        monkeypatch.setattr(names, name, value)
+    test_incomplete(test)
+
+
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason='mutant: "not a full name" alone')
+@pytest.mark.parametrize(
+    "name", ["my husband Arun Raghunathan", "the company Halton", "I don't know"]
+)
+def test_mutant_not_a_full_name_alone(name: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    mutant(name, monkeypatch, _RELATIONS=frozenset(), _DESCRIBING=frozenset())
+
+
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="mutant: relation only at the start")
+@pytest.mark.parametrize("name", ["Arun Raghunathan, my husband", "Nina Osgood's landlord"])
+def test_mutant_relation_only_at_the_start(name: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    mutant(name, monkeypatch, _described_by_relation=lambda w: w[0] in names._RELATIONS)
+
+
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="mutant: describing words ignored")
+@pytest.mark.parametrize("name", ["the company Halton", "Halton company", "Halton Company Inc."])
+def test_mutant_describing_words_ignored(name: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    mutant(name, monkeypatch, _DESCRIBING=frozenset())
+
+
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="mutant: a lone suffix is a name")
+@pytest.mark.parametrize("name", ["Inc.", "The Inc."])
+def test_mutant_a_lone_suffix_is_a_name(name: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    mutant(name, monkeypatch, _only_suffixes=lambda w: False)

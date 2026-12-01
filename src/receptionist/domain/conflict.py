@@ -9,10 +9,11 @@ from receptionist.domain.model import (
     ConflictResult,
     Gate,
     Limits,
+    PartyKind,
     StoredName,
     VerifiedClient,
 )
-from receptionist.domain.names import close, is_public_body, same, words
+from receptionist.domain.names import close, incomplete, is_public_body, same, words
 
 
 def check_conflict(
@@ -21,9 +22,22 @@ def check_conflict(
     book: ConflictBook,
     limits: Limits,
 ) -> ConflictResult:
-    """Held if the caller is an adverse party, or the other side is a client, or either is close."""
+    """Held if the caller is an adverse party, or the other side is a client, or either is close.
+    Otherwise incomplete if a name on the other side cannot be checked."""
     kind = _caller_conflict(caller, book, limits) or _others_conflict(caller, others, book, limits)
-    return ConflictResult(Gate.HELD if kind else Gate.CLEAR, kind)
+    if kind:
+        return ConflictResult(Gate.HELD, kind)
+    # After the comparison, so that held wins.
+    if any(incomplete(other) for other in others):
+        return ConflictResult(Gate.INCOMPLETE)
+    return ConflictResult(Gate.CLEAR)
+
+
+def drop_own_company(client: VerifiedClient, others: Sequence[str]) -> list[str]:
+    """The other side without the matched company itself. The same name only, not part of it."""
+    if client.name.kind is not PartyKind.COMPANY:
+        return list(others)
+    return [other for other in others if not same(other, client.name)]
 
 
 def _caller_conflict(
