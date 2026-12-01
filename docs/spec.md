@@ -40,7 +40,7 @@ browser ─ LiveKit ─ VAD + streaming STT ─► create_agent ─► speech gu
                                             tools ─► rules (plain Python) ─► database
 ```
 
-**The model talks and extracts. Code decides.** Data is only reached through tools that query the database, so nothing is pasted into the prompt and the prompt does not grow with the firm.
+**The model talks and extracts. Code decides.** Data is only reached through tools that query the database, so no client, matter or lawyer is pasted into the prompt. The one exception is the list of practice areas the firm handles, read from the active lawyers when the agent starts. It grows with practice areas, not with the firm.
 
 ### 3.1 Voice settings
 
@@ -134,7 +134,7 @@ Two failed tries by someone who says they are a client: hand over.
 | Component | v1 |
 |---|---|
 | **Agent** | One `create_agent`, one thread per call. Not Deep Agents |
-| **Prompt** | One system prompt (below), with the frozen date and time filled in |
+| **Prompt** | One system prompt (below), with the frozen date and time and the practice areas filled in |
 | **Scripted lines** | Greeting, neutral handover, 911, technical fault, connected, booked, redirected, goodbye. **Code speaks these, never the model** |
 | **Tools** | Seven, below. Facts go in graph state through `Command(update=...)` |
 | **Middleware** | `SpeechGuard` and `RepairHistory` (ours), model retry and model call limit (built in) |
@@ -162,7 +162,7 @@ Tools never return client or party names, so the model cannot leak what it never
 | `find_option(area, side, topic, urgency, not_before, requested_lawyer)` | `connect`, up to three `slot`s, or `handover`, with option ids. Needs `clear`. `not_before` answers "I can't do noon" |
 | `connect(option_id)` | Outcome. Needs `clear` |
 | `book(option_id)` | Outcome. Needs `clear`, and a caller message **after** the slot was offered and heard in full |
-| `redirect(category)` | Outcome, with where to point them |
+| `redirect()` | Outcome. The model calls it when the request is outside the practice areas in the prompt. The scripted line says the firm does not handle it and points to the Law Society referral service |
 | `handover(reason)` | Outcome |
 
 A tool called too early answers with what is missing. The lawyer is named to new callers only; naming an existing client's lawyer would confirm the relationship. `area`, `side` and `topic` are enums, so the schema grows with practice areas and not with lawyers.
@@ -173,8 +173,10 @@ A tool called too early answers with what is missing. The lawyer is named to new
 You are the AI receptionist for Lakeshore Davies LLP, a Toronto law firm, on a phone call.
 It is {now}. Use one or two short sentences and ask one thing at a time.
 
+The firm handles only: {areas}.
+
 Order: get the caller's first and last name and whether they are a client. Ask in a few words what kind of
-legal help they need. If the firm does not handle it, redirect. Otherwise ask who else is
+legal help they need. If it is outside what the firm handles, redirect. Otherwise ask who else is
 involved, by first and last name, and only then for details. If they call for a company, ask its
 name. Pass on names only, never a description such as "my husband", and never the caller's own
 company as the other side. Ask for spelling of names and read dates and numbers back.
