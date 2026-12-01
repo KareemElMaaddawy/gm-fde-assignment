@@ -1,6 +1,6 @@
-import uvicorn
+import sys
 
-from receptionist.web.app import HOST, PORT, create_app
+from receptionist.web.app import main
 
 if __name__ == "__main__":
-    uvicorn.run(create_app(), host=HOST, port=PORT)
+    sys.exit(main())
