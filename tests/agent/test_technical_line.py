@@ -167,7 +167,7 @@ async def test_tool_crash() -> None:
 
 @pytest.mark.xfail(strict=True, raises=AssertionError, reason="mutant: no backstop")
 async def test_mutant_no_backstop(monkeypatch: pytest.MonkeyPatch) -> None:
-    async def passthrough(chunks: Any, limit_s: float) -> Any:
+    async def passthrough(chunks: Any, limit_s: float, recorder: Any) -> Any:
         async for chunk in chunks:
             yield chunk
 

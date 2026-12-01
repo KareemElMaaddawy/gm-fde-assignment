@@ -1,6 +1,6 @@
-from livekit.agents import cli
+import sys
 
-from receptionist.voice.worker import build_server
+from receptionist.voice.worker import main
 
 if __name__ == "__main__":
-    cli.run_app(build_server())
+    sys.exit(main())
