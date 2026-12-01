@@ -112,7 +112,7 @@ A tool turn needs two model calls. Subtracting the 3 s tool leaves about 3.4 s a
 - `record=False`, the worker's HTTP server is on loopback, and the CDN script carries an integrity hash (the unminified file: jsDelivr warns against hashing the generated `.min.js`).
 - Tests beyond the plan: a dripping response, which a read timeout never catches, A3 repeated through a real `AgentSession`, and small tests for settings, the token and the page.
 **Not verified:**
-- Echo with warm-up off: A1 passed, but whether it used speakers or headphones was not recorded.
+- Echo in a livelier room, with warm-up off. A1 used the laptop's microphone in a room with little echo. Check in the demo room; spec 3.1 says to restore the default if the agent interrupts itself.
 - Whether effort `low` makes the model reason: A7 reported `reasoning: 0` tokens for both efforts. The request is accepted.
 - Speech failing: if TTS is down, the technical line cannot be spoken either.
 - The OpenAI share of the cost (transcription). OpenRouter usage was about $0.17 of the $1 cap.
@@ -122,7 +122,7 @@ A tool turn needs two model calls. Subtracting the 3 s tool leaves about 3.4 s a
 - `python -m receptionist.voice dev` works but LiveKit deprecates that CLI in favour of `lk`, which is not installed.
 - A turn that LiveKit splits in two can lose the caller's timings from its JSON line.
 **Evals:** not applicable before iteration 3
-**Next agent needs to know:** judge latency on tool turns, which is what a real call is. `tests/agent/fakes.py` (scripted model, `history_errors`) and `tests/voice/fakes.py` (a full session driven by the test) are meant for reuse. The unit suite takes about a minute, 16 s of it the real-limit hang test.
+**Next agent needs to know:** **agreed with the user, 2026-11-30: measure latency again in iteration 4, on tool turns with the real tools,** before deciding on effort `none` (spec 3.3). `tests/agent/fakes.py` (scripted model, `history_errors`) and `tests/voice/fakes.py` (a full session driven by the test) are meant for reuse. The unit suite takes about a minute, 16 s of it the real-limit hang test.
 
 ## Verdict (verifier)
 
