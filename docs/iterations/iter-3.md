@@ -90,7 +90,7 @@ Decided by the user, 2026-12-01: **I20, I15 and I16 stay open.** No call in the 
 
 ## Report (implementer)
 
-**Status: DONE.** A1-A10 pass. Not verified or accepted. **19 of 20 right, the bar exactly: no margin.** One run of 20 calls shows that known cases are handled, not a production rate. **I20, I15 and I16 stay open** and no call targets them: a pass does not show that a slot cannot be offered on the wrong day, or that "someone from Halton" is held.
+**Status: DONE.** A1-A10 pass. **Not verified:** the user skipped the verifier for this iteration and asked for the merge, 2026-12-01, so the Verdict below is empty and every result here is the implementer's own. **19 of 20 right, the bar exactly: no margin.** One run of 20 calls shows that known cases are handled, not a production rate. **I20, I15 and I16 stay open** and no call targets them: a pass does not show that a slot cannot be offered on the wrong day, or that "someone from Halton" is held.
 
 A1-A7 and the standing checks ran in a fresh clone of `58b5e82` (the last code commit) with its own venv, no `.env` and a copy of `data/raw`. Nothing skipped. A8 ran in the main checkout before that commit, after A1-A7 passed (full suite `1941 passed, 8 deselected, 171 xfailed`). A9 and A10 ran in the main checkout at `58b5e82`, once.
 
