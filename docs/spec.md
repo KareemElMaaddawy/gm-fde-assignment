@@ -11,7 +11,7 @@ A caller talks to it in the browser. It works out who they are and what they nee
 | Existing client | **Connect** to their lawyer, or **book** the lawyer's next slot, or a colleague |
 | New caller | **Connect** or **book** a suitable lawyer |
 | Something the firm doesn't handle | **Redirect** elsewhere |
-| Conflict, urgent with nobody free, unsure, asks for a person, or not seeking legal help (courier, court, opposing counsel) | **Hand over** to the receptionist |
+| Conflict, a company that is not a client, urgent with nobody free, unsure, asks for a person, or not seeking legal help (courier, court, opposing counsel) | **Hand over** to the receptionist |
 
 Connecting and handing over are simulated: they write a record and show on the page.
 
@@ -40,7 +40,7 @@ browser ─ LiveKit ─ VAD + streaming STT ─► create_agent ─► speech gu
                                             tools ─► rules (plain Python) ─► database
 ```
 
-**The model talks and extracts. Code decides.** Data is only reached through tools that query the database, so nothing is pasted into the prompt and the prompt does not grow with the firm.
+**The model talks and extracts. Code decides.** Data is only reached through tools that query the database, so no client, matter or lawyer is pasted into the prompt. The one exception is the list of practice areas the firm handles, read from the active lawyers when the agent starts. It grows with practice areas, not with the firm.
 
 ### 3.1 Voice settings
 
@@ -64,10 +64,10 @@ The page shows Listening / Thinking / Speaking. Push-to-talk is the fallback if 
 An interruption cancels the run, possibly in the middle of a tool. Three rules follow, each with a test:
 
 1. **Repair history.** A cancelled tool call has no result, which makes the next model request invalid. `RepairHistory` fills the gap before the model runs.
-2. **Shield writes.** Every database write runs in `asyncio.shield` and is idempotent per call, so it either happens once or not at all.
+2. **Shield writes.** Every database write runs in `asyncio.shield` and is idempotent per call, so it either happens once or not at all. The same goes for the outcome: a call has at most one, and a repeat returns the first.
 3. **Only a heard offer can be booked.** The voice layer marks a reply as heard only once it has played in full without interruption. `book` refuses anything not proven heard, and the agent offers again. A mark for *interrupted* would fail open: a reply cut off before its first audio adds no message to mark.
 
-The outcome of a call is read from the database, never from graph state, because a write can survive a cancelled run.
+The outcome of a call is read from `outcomes`, never from graph state, because a write can survive a cancelled run.
 
 ### 3.3 Latency
 
@@ -75,7 +75,9 @@ Iteration 0 measures end of caller speech to first audio. Target: median **2.5 s
 
 ## 4. Data
 
-Load `data/raw/*.json` into tables: `lawyers`, `clients`, `matters`, `parties`, `schedule_entries`, `bookings`, `events`, `handoffs`. Transcript, tool results, decisions and reasons are `events` keyed by call id; the page and the evals read those.
+Load `data/raw/*.json` into tables: `lawyers`, `clients`, `matters`, `parties`, `schedule_entries`, `bookings`, `events`, `handoffs`, `outcomes`. Transcript, tool results, decisions and reasons are `events` keyed by call id; the page and the evals read those.
+
+`outcomes` holds one row per call (connect, book, redirect or hand over), unique on the call id. A booking or a handoff is written in the same transaction as its outcome, so neither exists without one. A handoff added later (6.1) leaves the outcome as it was. Connecting and redirecting write only the outcome. Loading the files again refuses to delete outcomes without `--reset`, as for bookings, events and handoffs.
 
 At load, work out from each **matter** summary:
 
@@ -89,24 +91,28 @@ Adverse parties come from both the `parties` field and the summary text. Four ma
 
 ## 5. Rules (plain functions, unit tested)
 
-**Identify.** Three kinds of caller:
+**Identify.** Four kinds of caller:
 
 | Kind | Needs | Result |
 |---|---|---|
 | Individual client | First and last name, and date of birth | `matched`, `ambiguous`, `none` |
 | Company client | Company name, listed contact and phone | same |
 | New | First and last name, spelled | always `none`, and never a failed try |
+| New company | Nothing: anyone calling for a company that is not the matched client, a client included | hand over |
 
-Always ask for a person's first and last name, the caller's and the other side's. A title or an initial does not count as one. A new caller always spells it out; if it is not clear, the second attempt is to spell it again. **If the caller's first and last name are not clear after two attempts, hand over**, new callers included. v1 assumes the other side's are always given. A middle name never counts against a match. To identify, the name must be close (never partial) and the date of birth or phone exact.
+Always ask for a person's first and last name, the caller's and the other side's. A title or an initial does not count as one. A new caller always spells it out; if it is not clear, the second attempt is to spell it again. **If the caller's first and last name are not clear after two attempts, hand over**, new callers included. The model counts the attempts in conversation and calls the tool once it has both names. The tool refuses anything that is not a full name (`name_unclear`), and after two refusals the call is handed over. The other side's are checked in code: see *Incomplete* below. A middle name never counts against a match. To identify, the name must be close (never partial) and the date of birth or phone exact.
 
-Two failed tries by someone who says they are a client: hand over.
+Two failed tries by someone who says they are a client: hand over. After one, nothing further happens until they match, say they are new, or fail again: `check_conflict` and `find_option` answer with what is missing. Ambiguous is a failed try, and failed tries still count if they switch to new.
 
 **Conflict.** Runs before any details. **Held** if the caller is an adverse party, or the other side is a client, or either name is close.
 
 - *Close:* people, 0.80 similar (a setting); companies, word by word (0.66 each, or 0.92 joined; a word of one or two letters may be one edit off), or a partial name: leading words at 0.80, or equal without spaces ("Northgate", "North Gate"). Ignore Inc., Ltd., Mr., Mrs. and so on, and a leading "the".
 - *Verified client:* we know exactly who it is, so use the name on file and hold only on the **same** name. The other side gets the same treatment only if it is already on that client's own matter, matched by more than a partial name. Anyone else is checked normally.
 - *Never a conflict as an opponent:* the Crown, cities, towns and other public bodies.
-- The tool returns only `clear` or `held`.
+- *Incomplete:* a name on the other side that cannot be checked is never `clear`. Incomplete means no first and last name, unless it has a legal suffix or is a public body ("Arun", "Mrs. Raghunathan", "Uber"). A description is incomplete too, whatever else it has: any word such as my, husband, employer, landlord or former, or nothing but words such as company, bank or unknown ("my husband Arun Raghunathan", "the company"). The word lists live in code. Held wins over incomplete ("Northgate" is held). Ask once more; incomplete a second time: hand over. One-word companies such as Uber therefore go to the receptionist.
+- *The caller's company* needs no check of its own: a new company is handed over, and a matched company is checked by its name on file.
+- *How long it lasts:* held lasts the whole call. Any change to who the caller is, or to the other side, cancels a clear result and every option found under it. A later check includes everyone already named in full, so leaving a name out cannot clear it. Incomplete names are not kept, so the full name replaces them.
+- The tool returns only `clear`, `held` or `incomplete`.
 
 **Which matter.** For a verified client, match the other party they named against their own open matters. That settles 91 of the 95 clients who have several lawyers. Adding the area settles one more, and the topic the other three. If they name nobody, match by area, then topic. Still unclear: hand over. No match on their file: it is a new problem, so use the new-caller row. Never list matters.
 
@@ -117,7 +123,7 @@ Two failed tries by someone who says they are a client: hand over.
 **Decide**, first match wins:
 
 1. Danger: 911 line, then hand over
-2. Asks for a person, conflict held, caller's name unclear, identity failed, or not seeking legal help: hand over
+2. Asks for a person, conflict held, caller's name unclear, other side's name incomplete twice, identity failed, calling for a company that is not a client, or not seeking legal help: hand over
 3. Not handled: redirect. Needs no conflict check
 4. Urgent: connect if a suitable lawyer is free now, otherwise hand over
 5. Existing client, own matter: own lawyer if free; else their next slot if by the end of the next business day; else a colleague
@@ -130,7 +136,7 @@ Two failed tries by someone who says they are a client: hand over.
 | Component | v1 |
 |---|---|
 | **Agent** | One `create_agent`, one thread per call. Not Deep Agents |
-| **Prompt** | One system prompt (below), with the frozen date and time filled in |
+| **Prompt** | One system prompt (below), with the frozen date and time and the practice areas filled in |
 | **Scripted lines** | Greeting, neutral handover, 911, technical fault, connected, booked, redirected, goodbye. **Code speaks these, never the model** |
 | **Tools** | Seven, below. Facts go in graph state through `Command(update=...)` |
 | **Middleware** | `SpeechGuard` and `RepairHistory` (ours), model retry and model call limit (built in) |
@@ -145,7 +151,7 @@ Two failed tries by someone who says they are a client: hand over.
 - **Built-in failures must not reach the caller.** By default `ModelRetryMiddleware` returns the raw provider error as a reply, and the call limit returns its own message. Neither passed the check, so the technical line is spoken instead.
 - **Nothing may end in silence.** Some failures skip the middleware: a tool that raises, an error `retry_on` rejects, a request that hangs. A backstop in `Agent.llm_node` speaks the technical line for all of them. Limits: 8 s per model request, one retry, 20 s per run, 6 model calls. The OpenRouter client needs `model_kwargs={"retries": None}`, because `max_retries=0` still retries server errors for up to an hour.
 
-Once a call has an outcome, `before_agent` ends every later turn with the closing line. The four outcome tools use `return_direct`, which skips a model call and means a refusal sounds the same whatever the reason.
+Once a call has an outcome, the model still runs on later turns, with `handover` as its only tool. Whatever it answers, the caller hears a scripted line: the 911 line for danger, the neutral handover if they ask for a person or change their mind, otherwise the closing line. The outcome stays the first one. A handoff is added after it if the call has none, and danger is always recorded as an event. A booking is not undone. The four outcome tools use `return_direct`, which skips a model call and means a refusal sounds the same whatever the reason.
 
 Tools never return client or party names, so the model cannot leak what it never had. A model judge for legal advice is a nice to have.
 
@@ -153,15 +159,15 @@ Tools never return client or party names, so the model cannot leak what it never
 
 | Tool | Returns |
 |---|---|
-| `identify_caller(kind, name, dob, contact, phone)` | `matched`, `ambiguous`, `none` |
-| `check_conflict(other_parties)` | `clear`, `held`. Uses the caller's name from state |
+| `identify_caller(kind, name, dob, contact, phone)` | `matched`, `ambiguous`, `none`, or `name_unclear`. `kind` is individual, company, new or new company. A new company ends in a handover |
+| `check_conflict(other_parties)` | `clear`, `held`, `incomplete`. Uses the caller's name from state. Never takes the caller's own company |
 | `find_option(area, side, topic, urgency, not_before, requested_lawyer)` | `connect`, up to three `slot`s, or `handover`, with option ids. Needs `clear`. `not_before` answers "I can't do noon" |
 | `connect(option_id)` | Outcome. Needs `clear` |
 | `book(option_id)` | Outcome. Needs `clear`, and a caller message **after** the slot was offered and heard in full |
-| `redirect(category)` | Outcome, with where to point them |
+| `redirect()` | Outcome. The model calls it when the request is outside the practice areas in the prompt. The scripted line says the firm does not handle it and points to the Law Society referral service |
 | `handover(reason)` | Outcome |
 
-A tool called too early answers with what is missing. The lawyer is named to new callers only; naming an existing client's lawyer would confirm the relationship. `area`, `side` and `topic` are enums, so the schema grows with practice areas and not with lawyers.
+A tool called too early answers with what is missing. The lawyer is named to new callers only, in tool results and in scripted lines. A matched client never hears one, past clients and new problems included, because it would confirm the relationship. `area`, `side` and `topic` are enums, so the schema grows with practice areas and not with lawyers.
 
 ### 6.3 System prompt
 
@@ -169,9 +175,13 @@ A tool called too early answers with what is missing. The lawyer is named to new
 You are the AI receptionist for Lakeshore Davies LLP, a Toronto law firm, on a phone call.
 It is {now}. Use one or two short sentences and ask one thing at a time.
 
+The firm handles only: {areas}.
+
 Order: get the caller's first and last name and whether they are a client. Ask in a few words what kind of
-legal help they need. If the firm does not handle it, redirect. Otherwise ask who else is
-involved, by first and last name, and only then for details. Ask for spelling of names and read dates and numbers back.
+legal help they need. If it is outside what the firm handles, redirect. Otherwise ask who else is
+involved, by first and last name, and only then for details. If they call for a
+company, ask whether it is a client. Pass on names only, never a description such as "my husband", and never the caller's own
+company as the other side. Ask for spelling of names and read dates and numbers back.
 Always have a new caller spell their first and last name. If you do not have the caller's
 first and last name after two attempts, hand over.
 If they start with the story, say you will get to it.
