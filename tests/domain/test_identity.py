@@ -2,21 +2,32 @@
 
 from dataclasses import replace
 from datetime import date
+from pathlib import Path
+from typing import Any
 
 import pytest
+from sqlalchemy import Table, insert
 
+from receptionist.data import schema
+from receptionist.data.repositories import Repository
+from receptionist.data.schema import Source, create_all, open_engine
 from receptionist.domain import identity
+from receptionist.domain.conflict import check_conflict
 from receptionist.domain.identity import identify, identity_failed
 from receptionist.domain.model import (
     Claim,
     ClientRecord,
     CompanyClaim,
+    ConflictBook,
+    Gate,
     Identity,
     IndividualClaim,
     Limits,
     Match,
     NewClaim,
     PartyKind,
+    PartyRole,
+    Topic,
 )
 from receptionist.domain.names import stored
 
@@ -131,6 +142,85 @@ def test_ambiguous_is_a_failed_try() -> None:
     twins = [person("C5", "Jana Holt"), person("C6", "Jane Holt")]
     both = identify(IndividualClaim("Jane Holt", BORN), twins, Limits())
     assert identity_failed([both, both])
+
+
+@pytest.mark.parametrize("phone", ["", "   ", "unknown", "+1"])
+def test_a_company_without_a_phone_on_file_is_never_matched(phone: str) -> None:
+    no_phone = [company("C8", "Bolt Plumbing", "Adam Quince", phone="")]
+    claim = CompanyClaim("Bolt Plumbing", "Adam Quince", phone)
+    assert result(claim, no_phone) == (Match.NONE, None)
+
+
+@pytest.fixture
+def closed_matter(tmp_path: Path) -> Repository:
+    """A client whose only matter is closed, against a company close to another client's name."""
+    engine = open_engine(tmp_path / "closed.db")
+    create_all(engine)
+    rows: list[tuple[Table, dict[str, Any]]] = [
+        (
+            schema.lawyers,
+            {"lawyer_id": "L1", "name": "A", "areas": [], "active": True, "accepting": True},
+        ),
+        (
+            schema.clients,
+            {"client_id": "C1", "name": "Zoe Marlowe", "kind": PartyKind.PERSON, "phone": ""},
+        ),
+        (
+            schema.matters,
+            {
+                "matter_id": "M1",
+                "client_id": "C1",
+                "lawyer_id": "L1",
+                "opened": date(2020, 1, 2),
+                "is_open": False,
+                "topic": Topic.OTHER,
+            },
+        ),
+        (
+            schema.parties,
+            {
+                "matter_id": "M1",
+                "name": "Acme Food Inc.",
+                "role": PartyRole.ADVERSE,
+                "kind": PartyKind.COMPANY,
+                "source": Source.FIELD,
+            },
+        ),
+    ]
+    with engine.begin() as connection:
+        for table, row in rows:
+            connection.execute(insert(table), row)
+    return Repository(engine)
+
+
+def test_a_closed_own_matter_still_earns_own_matter_treatment(closed_matter: Repository) -> None:
+    book = ConflictBook((), (stored("Acme Foods Inc.", PartyKind.COMPANY),))
+    known = closed_matter.verified_client("C1")
+    stranger = replace(known, own_parties=())
+    assert check_conflict(known, ["Acme Food Inc."], book, Limits()).gate is Gate.CLEAR
+    assert check_conflict(stranger, ["Acme Food Inc."], book, Limits()).gate is Gate.HELD
+
+
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="mutant: open matters only")
+def test_mutant_only_open_matters_earn_it(
+    closed_matter: Repository, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    every = closed_matter.own_matters
+    monkeypatch.setattr(
+        closed_matter, "own_matters", lambda c: [matter for matter in every(c) if matter.is_open]
+    )
+    test_a_closed_own_matter_still_earns_own_matter_treatment(closed_matter)
+
+
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="mutant: empty phone compared")
+def test_mutant_empty_phone_compared(monkeypatch: pytest.MonkeyPatch) -> None:
+    class Digits(str):
+        def __bool__(self) -> bool:
+            return True
+
+    real = identity._digits
+    monkeypatch.setattr(identity, "_digits", lambda phone: Digits(real(phone)))
+    test_a_company_without_a_phone_on_file_is_never_matched("")
 
 
 @pytest.mark.xfail(strict=True, raises=AssertionError, reason="mutant: name alone matches")

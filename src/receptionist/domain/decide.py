@@ -92,6 +92,9 @@ class _Desk:
         self._preferred = [(who, why) for who, why in wanted if who in self._candidates]
 
     def urgent(self) -> Decision:
+        # Connecting now would ignore what they asked for, and booking would treat it as routine.
+        if self._asked_for_later():
+            return _hand_over(Reason.URGENT_LATER)
         first = [self._own, *(who for who, _ in self._preferred)]
         order = [who for who in first if who in self._candidates] + self._candidates
         for lawyer_id in order:
@@ -131,13 +134,25 @@ class _Desk:
 
     def _can_connect(self, lawyer_id: str) -> bool:
         # A caller who asked for a later time is not put through now.
-        return self._start <= self._now and free_now(lawyer_id, self._calendar, self._now)
+        return not self._asked_for_later() and free_now(lawyer_id, self._calendar, self._now)
+
+    def _asked_for_later(self) -> bool:
+        return self._start > self._now
 
     def _earliest(self, lawyer_ids: Sequence[str]) -> tuple[Slot, ...]:
-        """By time, then rank."""
+        """By time, and at each time the best-ranked lawyer."""
         slots = [
             (start, rank, lawyer_id)
             for rank, lawyer_id in enumerate(lawyer_ids)
             for start in next_slots(lawyer_id, self._calendar, self._start, OFFERED)
         ]
-        return tuple(Slot(lawyer_id, start) for start, _, lawyer_id in sorted(slots)[:OFFERED])
+        ordered = [Slot(lawyer_id, start) for start, _, lawyer_id in sorted(slots)]
+        return tuple(_one_per_start(ordered)[:OFFERED])
+
+
+def _one_per_start(slots: Sequence[Slot]) -> list[Slot]:
+    """The first slot at each time, so that "noon" never means two different lawyers."""
+    first: dict[datetime, Slot] = {}
+    for slot in slots:
+        first.setdefault(slot.start, slot)
+    return list(first.values())

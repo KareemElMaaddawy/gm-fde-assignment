@@ -117,6 +117,119 @@ class Topic(StrEnum):
     OTHER = "other"
 
 
+# `OTHER` belongs to every area: a request without a topic is still a request.
+TOPICS: Mapping[Area, frozenset[Topic]] = {
+    Area.PERSONAL_INJURY: frozenset(
+        {
+            Topic.MUNICIPAL_FALL,
+            Topic.OCCUPIER_FALL,
+            Topic.MOTOR_VEHICLE,
+            Topic.DOG_BITE,
+            Topic.PEDESTRIAN,
+            Topic.OTHER,
+        }
+    ),
+    Area.EMPLOYMENT: frozenset(
+        {
+            Topic.DISMISSAL,
+            Topic.CONSTRUCTIVE_DISMISSAL,
+            Topic.SEVERANCE_REVIEW,
+            Topic.UNPAID_COMMISSIONS,
+            Topic.OVERTIME,
+            Topic.REPRISAL,
+            Topic.ACCOMMODATION,
+            Topic.HARASSMENT_INVESTIGATION,
+            Topic.NON_SOLICITATION,
+            Topic.EMPLOYMENT_AGREEMENTS,
+            Topic.MASS_TERMINATION,
+            Topic.OTHER,
+        }
+    ),
+    Area.FAMILY: frozenset(
+        {
+            Topic.DIVORCE,
+            Topic.PARENTING,
+            Topic.SEPARATION_AGREEMENT,
+            Topic.CHILD_SUPPORT,
+            Topic.SPOUSAL_SUPPORT,
+            Topic.RELOCATION,
+            Topic.COHABITATION,
+            Topic.OTHER,
+        }
+    ),
+    Area.LANDLORD_TENANT: frozenset(
+        {
+            Topic.RENT_ARREARS,
+            Topic.OWN_USE_EVICTION,
+            Topic.INTERFERENCE,
+            Topic.RENT_INCREASE,
+            Topic.REPAIRS,
+            Topic.TENANT_HARASSMENT,
+            Topic.OTHER,
+        }
+    ),
+    Area.REAL_ESTATE: frozenset(
+        {
+            Topic.HOME_PURCHASE,
+            Topic.CONDO_SALE,
+            Topic.REFINANCE,
+            Topic.PRE_CONSTRUCTION,
+            Topic.COMMERCIAL_PURCHASE,
+            Topic.LEASE_REVIEW,
+            Topic.OTHER,
+        }
+    ),
+    Area.COMMERCIAL: frozenset(
+        {
+            Topic.UNPAID_INVOICES,
+            Topic.SUPPLY_AGREEMENT,
+            Topic.LEASE_DISPUTE,
+            Topic.CONSTRUCTION_LIEN,
+            Topic.DEBT_ENFORCEMENT,
+            Topic.CONFIDENTIAL_INFORMATION,
+            Topic.SHAREHOLDER_DISPUTE,
+            Topic.OTHER,
+        }
+    ),
+    Area.CORPORATE: frozenset(
+        {
+            Topic.ASSET_PURCHASE,
+            Topic.SHARE_PURCHASE,
+            Topic.CORPORATE_MAINTENANCE,
+            Topic.COMMERCIAL_CONTRACTS,
+            Topic.INCORPORATION,
+            Topic.REORGANIZATION,
+            Topic.FINANCING,
+            Topic.OTHER,
+        }
+    ),
+    Area.CRIMINAL: frozenset(
+        {
+            Topic.IMPAIRED_DRIVING,
+            Topic.DANGEROUS_DRIVING,
+            Topic.DOMESTIC_ASSAULT,
+            Topic.FRAUD,
+            Topic.DRUGS,
+            Topic.SEXUAL_ASSAULT,
+            Topic.THEFT,
+            Topic.OTHER,
+        }
+    ),
+    Area.WILLS: frozenset(
+        {
+            Topic.WILL_DRAFTING,
+            Topic.PROBATE,
+            Topic.INTESTACY,
+            Topic.ESTATE_ADMINISTRATION,
+            Topic.DEPENDANT_SUPPORT,
+            Topic.WILL_CHALLENGE,
+            Topic.GUARDIANSHIP,
+            Topic.OTHER,
+        }
+    ),
+}
+
+
 class PartyRole(StrEnum):
     """What someone is on a matter. Not to be confused with `Side`."""
 
@@ -158,6 +271,16 @@ class StoredName:
 
 
 # Identity
+
+
+class CallerKind(StrEnum):
+    """What the caller says they are."""
+
+    INDIVIDUAL = "individual"
+    COMPANY = "company"
+    NEW = "new"
+    # Anyone calling for a company that is not the matched client.
+    NEW_COMPANY = "new_company"
 
 
 class Match(StrEnum):
@@ -385,6 +508,11 @@ class Case:
     former_lawyer: str | None = None
 
 
+class Urgency(StrEnum):
+    ROUTINE = "routine"
+    URGENT = "urgent"
+
+
 class Outcome(StrEnum):
     CONNECT = "connect"
     BOOK = "book"
@@ -400,6 +528,8 @@ class Reason(StrEnum):
     CONFLICT_HELD = "conflict_held"
     NAME_UNCLEAR = "name_unclear"
     IDENTITY_FAILED = "identity_failed"
+    OTHER_INCOMPLETE = "other_incomplete"
+    NEW_COMPANY = "new_company"
     NOT_LEGAL_HELP = "not_legal_help"
     NOT_HANDLED = "not_handled"
     NOT_CHECKED = "not_checked"
@@ -407,12 +537,41 @@ class Reason(StrEnum):
     NEED_UNCLEAR = "need_unclear"
     URGENT = "urgent"
     URGENT_NOBODY_FREE = "urgent_nobody_free"
+    URGENT_LATER = "urgent_later"
     OWN_LAWYER = "own_lawyer"
     COLLEAGUE = "colleague"
     REQUESTED_LAWYER = "requested_lawyer"
     FORMER_LAWYER = "former_lawyer"
     SUITABLE_LAWYER = "suitable_lawyer"
     NOBODY_FOUND = "nobody_found"
+    WANTS_OTHER_LAWYER = "wants_other_lawyer"
+    UNSURE = "unsure"
+    BLOCKED_REPLY = "blocked_reply"
+
+
+class HandoverReason(StrEnum):
+    """Why the model may ask for a handover. Every other reason is a rule's."""
+
+    DANGER = "danger"
+    ASKED_FOR_PERSON = "asked_for_person"
+    NOT_SEEKING_LEGAL_HELP = "not_seeking_legal_help"
+    NAME_UNCLEAR = "name_unclear"
+    WANTS_OTHER_LAWYER = "wants_other_lawyer"
+    UNSURE = "unsure"
+
+    @property
+    def reason(self) -> Reason:
+        return _REASONS[self]
+
+
+_REASONS = {
+    HandoverReason.DANGER: Reason.DANGER,
+    HandoverReason.ASKED_FOR_PERSON: Reason.ASKED_FOR_PERSON,
+    HandoverReason.NOT_SEEKING_LEGAL_HELP: Reason.NOT_LEGAL_HELP,
+    HandoverReason.NAME_UNCLEAR: Reason.NAME_UNCLEAR,
+    HandoverReason.WANTS_OTHER_LAWYER: Reason.WANTS_OTHER_LAWYER,
+    HandoverReason.UNSURE: Reason.UNSURE,
+}
 
 
 @dataclass(frozen=True, slots=True)

@@ -182,6 +182,38 @@ def test_row_4_wins_over_row_5() -> None:
     assert run(case, "OWN", OWN=at(2, 11)) == hand_over(Reason.URGENT_NOBODY_FREE)
 
 
+LATER = replace(NEED, not_before=at(2, 14))
+
+
+@pytest.mark.parametrize("case", [NEW, OWN, PAST])
+def test_row_4_hands_over_an_urgent_caller_who_asks_for_later(case: Case) -> None:
+    assert case.need is not None
+    later = replace(case, urgent=True, need=replace(case.need, not_before=at(2, 10, 1)))
+    assert run(later, "A", "OWN", "OLD") == hand_over(Reason.URGENT_LATER)
+
+
+@pytest.mark.parametrize("not_before", [None, at(2, 10), at(2, 9), at(1, 12)])
+def test_row_4_connects_when_the_time_asked_for_is_not_later_than_now(
+    not_before: datetime | None,
+) -> None:
+    case = replace(URGENT, need=replace(NEED, not_before=not_before))
+    assert run(case, "A") == connect("A", Reason.URGENT)
+
+
+def test_row_4_earlier_rows_still_win_over_asking_for_later() -> None:
+    case = replace(URGENT, need=LATER, gate=Gate.HELD)
+    assert run(case, "A") == hand_over(Reason.CONFLICT_HELD)
+
+
+# An incomplete gate is not a clear one.
+
+
+@pytest.mark.parametrize("case", [NEW, OWN, PAST, URGENT])
+def test_an_incomplete_gate_hands_over(case: Case) -> None:
+    incomplete = replace(case, gate=Gate.INCOMPLETE)
+    assert run(incomplete, "A", "OWN", "OLD") == hand_over(Reason.NOT_CHECKED)
+
+
 # Row 5.
 
 
@@ -290,12 +322,26 @@ def test_row_7_connects_the_best_ranked_lawyer_free_now() -> None:
 
 
 def test_row_7_else_three_slots_by_time_then_rank() -> None:
+    # One slot per start time, with the best-ranked lawyer free then.
     decision = run(NEW, "A", "B", "C", A=at(2, 12), B=at(2, 11, 30), C=at(2, 12))
     assert decision.slots == (
         Slot("B", at(2, 11, 30)),
         Slot("A", at(2, 12)),
-        Slot("B", at(2, 12)),
+        Slot("A", at(2, 12, 30)),
     )
+
+
+def test_one_offer_never_holds_the_same_time_twice() -> None:
+    for busy in ({"A": at(2, 12), "B": at(2, 12)}, {"A": at(3, 9), "B": at(2, 16)}):
+        decision = run(NEW, "A", "B", **busy)
+        starts = [slot.start for slot in decision.slots]
+        assert len(starts) == 3
+        assert starts == sorted(set(starts))
+
+
+def test_two_free_times_are_still_two_slots() -> None:
+    decision = run(NEW, "A", "B", A=at(13, 16), B=at(13, 16))
+    assert decision.slots == (Slot("A", at(13, 16)), Slot("A", at(13, 16, 30)))
 
 
 def test_row_7_books_however_late() -> None:
@@ -356,3 +402,16 @@ def test_mutant_missing_gate_is_clear(case: Case, monkeypatch: pytest.MonkeyPatc
 
     monkeypatch.setattr(module, "_not_ready", trusting)
     test_no_gate_hands_over(case)
+
+
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="mutant: repeated times kept")
+def test_mutant_repeated_times_kept(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(module, "_one_per_start", lambda slots: list(slots))
+    test_one_offer_never_holds_the_same_time_twice()
+
+
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="mutant: later ignored on urgent")
+@pytest.mark.parametrize("case", [NEW, OWN, PAST])
+def test_mutant_not_before_ignored_on_urgent(case: Case, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(module._Desk, "_asked_for_later", lambda self: False)
+    test_row_4_hands_over_an_urgent_caller_who_asks_for_later(case)
