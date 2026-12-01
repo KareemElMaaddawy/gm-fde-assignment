@@ -20,7 +20,9 @@ If the code and the spec disagree, stop and raise it. Change the spec first, the
 
 ## Stack
 
-Python 3.13, managed only with `uv`. LangChain `create_agent` on the LangGraph runtime. LiveKit Agents for voice, on a local LiveKit server. OpenRouter for the LLM and speech synthesis, OpenAI for streaming transcription, no other model keys. SQLite. Langfuse for traces and evals. Versions are pinned in `uv.lock`; the choices are in spec section 2. Use `create_agent` directly: do not add `deepagents`, even if a skill recommends it.
+Python 3.13, managed only with `uv`. LangChain `create_agent` on the LangGraph runtime. LiveKit Agents for voice, on a local LiveKit server. OpenRouter for the LLM and speech synthesis, OpenAI for streaming transcription, no other model keys. SQLite. Langfuse for traces and evals. FastAPI for the page's API. Versions are pinned in `uv.lock`; the choices are in spec section 2. Use `create_agent` directly: do not add `deepagents`, even if a skill recommends it.
+
+Frontend, in `frontend/`: React 19 and TypeScript, built with Vite, tested with Vitest. `livekit-client` and `@livekit/components-react` for the call. Plain CSS. Node 22.12 or newer, managed only with `npm`, exact versions in `package.json` and `package-lock.json`. No router, state library, CSS framework or component kit.
 
 ## Commands
 
@@ -37,7 +39,11 @@ uv run python -m receptionist.cli              # talk to the agent in text [2]
 uv run python -m evals.run                     # run the test calls, results to Langfuse [3]
 uv run python -m evals.run --held-out          # once, before the demo, never while building [5]
 uv run python -m evals.scale                   # 2,000 lawyers, 10x clients, no model cost [5]
-uv run python -m receptionist.web              # browser client and call page [0, 4]
+uv run python -m receptionist.web              # serves the built page and its API on 127.0.0.1:8000 [0, 4]
+npm --prefix frontend ci                       # install exactly what is locked [4]
+npm --prefix frontend run build                # types, then build into frontend/dist [4]
+npm --prefix frontend test                     # unit tests of the page [4]
+npm --prefix frontend run dev                  # page with live reload, API from receptionist.web [4]
 livekit-server --dev                           # local LiveKit server, never exposed [0]
 uv run python -m receptionist.voice dev        # voice worker [0]
 ```
@@ -50,10 +56,11 @@ src/receptionist/
   data/         schema, repositories, load
   agent/        create_agent assembly, tools, speech guard, prompt
   voice/        LiveKit worker and adapter wiring
-  web/          token endpoint, browser client, operator page
+  web/          token endpoint, calls API, serves the built page
   settings.py   keys, model names, thresholds, frozen clock
   ingest.py     entry point for the load in data/
   cli.py        text channel
+frontend/       the page: React, TypeScript, Vite. Talks only to web/ and LiveKit
 evals/          caller cards, evaluators, runner, scale check
 tests/          mirrors src/
 data/raw/       source JSON, never committed
@@ -72,6 +79,7 @@ Imports point inward: `voice` and `web` may import `agent`, `agent` may import `
 - Inject the clock and repositories. Never call `datetime.now()` or open a connection inside `domain`.
 - Small functions with plain names. Comments say why, not what.
 - Tools return facts, never sentences to speak.
+- Frontend: TypeScript `strict`, no `any`. Function components. Logic that can be wrong goes in plain functions in `view.ts`, tested. The page only displays: no business rule is decided there.
 - The sample below shows style only. Spec 5 has the full conflict rule, including verified clients and public bodies.
 
 ```python
@@ -134,7 +142,7 @@ Three roles, each a separate agent with fresh context. One file per iteration, `
 ## Boundaries
 
 **Always**
-- Run format, lint, types and unit tests before saying something is done, and report failures as they are.
+- Run format, lint, types and unit tests, and the frontend's build and tests if it changed, before saying something is done, and report failures as they are.
 - Keep business rules in `domain` code. The model extracts and talks; code decides.
 - Keep **database records** (clients, parties, matters) out of prompts, tool results, logs, traces and speech-to-text hints. What the caller says may appear in traces in v1, because the data is fictional.
 - End every task with the report in "Iteration workflow".
