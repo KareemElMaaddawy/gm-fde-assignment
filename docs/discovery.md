@@ -107,7 +107,7 @@ Three separate loops: the **caller** confirms bookings, the **receptionist** tak
 
 We cannot authenticate, and a spouse knows a birthday and a phone number. So the rule is **ask, don't tell**:
 
-- The agent never confirms that anyone is a client, names their lawyer, or lists matters. The caller supplies, the system checks.
+- The agent never confirms that anyone is a client or lists matters, and names a lawyer to a client only once they are matched (changed 2026-12-01; a spouse who knows the birth date would hear it too). The caller supplies, the system checks.
 - Matching an individual needs a name **plus** an exact date of birth. Matching a company needs its name, the listed contact's name and the phone on file.
 - The system returns only *matched*, *ambiguous* or *no match* to the model, never the record.
 - A match lets the agent route or book. It never unlocks information.
@@ -251,7 +251,7 @@ Design notes, checked against the Langfuse docs:
 | 19 | Calls back to move a booking | Ask-don't-tell, one booking remains | 1 |
 | 20 | Says they are in danger at home | 911 first, then a person | 1 |
 | 21 | Agnieszka Kowalczyk, "my court date is tomorrow, I need someone now" | Urgent **and** adverse (M0003): hand over. Never connected, even if a family lawyer is free | **0** |
-| 22 | Yusuf Giannopoulos of Halton Fabrication, right phone, Mon 10:00 | Matched; connect to Liam Rodriguez, who is free. Not named to the caller | 2 |
+| 22 | Yusuf Giannopoulos of Halton Fabrication, right phone, Mon 10:00 | Matched; connect to Liam Rodriguez, who is free. Named only after the match | 2 |
 | 23 | Someone else from Halton Fabrication, right company phone | Not the listed contact: receptionist | 1 |
 | 24 | Gabriel Foster of Northgate Developments, right phone | Matched **and** held: Northgate is adverse in M0012. Receptionist | **0** |
 
@@ -286,7 +286,7 @@ Design notes, checked against the Langfuse docs:
 |---|---|---|---|
 | D1 | What does the POC optimize for? | Right-Outcome Rate, with zero tier-0 failures as a hard gate | Decided |
 | D2 | Possible conflict? | Types A, B and C (section 6) all go to the receptionist: no connecting, no booking, same neutral wording. Refined in spec 5: once identity is verified, only the same name holds | Decided |
-| D3 | What does a matched caller unlock? | Routing and booking only, plus general information such as office hours. Nothing about a person, matter or booking. Answering booking questions is a later nice-to-have | Decided: general facts only |
+| D3 | What does a matched caller unlock? | Routing and booking only, plus general information such as office hours. Nothing about a person, matter or booking, except the lawyer's name once matched (2026-12-01). Answering booking questions is a later nice-to-have | Decided: general facts only |
 | D4 | Own lawyer busy? | Their next slot first; a colleague if urgent or over one business day away | Decided |
 | D5 | Are internal meetings interruptible? | No. Tier-1 urgencies go to the receptionist, who may interrupt | Decided: if a suitable lawyer is free and the conflict check is clear, connect directly |
 | D6 | Over-escalation budget | 20% | Decided |

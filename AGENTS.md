@@ -68,7 +68,7 @@ Imports point inward: `voice` and `web` may import `agent`, `agent` may import `
 - Type everything. Pydantic models at boundaries, frozen dataclasses in `domain`.
 - Enums over strings for anything a rule branches on. `Side` means which side a lawyer acts for (employee or employer); `PartyRole` means client, adverse or other. Never mix them.
 - Tools may be plain `def`: LangGraph runs them in a thread, so SQLite needs no async layer. No blocking calls on the event loop itself.
-- Every write is idempotent per call and shielded from cancellation (spec 3.2).
+- Every write is shielded from cancellation and, except the append-only `events` log, idempotent per call (spec 3.2).
 - Inject the clock and repositories. Never call `datetime.now()` or open a connection inside `domain`.
 - Small functions with plain names. Comments say why, not what.
 - Tools return facts, never sentences to speak.

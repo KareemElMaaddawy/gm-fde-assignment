@@ -9,7 +9,7 @@
 **One iteration, not split.** Steps 1-3 are about the size of iteration 1 and need no network. **Step 5 does not start until A1-A13 pass.** The two must-do items from earlier verifiers are A6 (second offer) and A2 (second handoff).
 **Iteration 1's verdict** is filled in (ACCEPT, no must-fix). Its four "fix in iteration 2" items are in A1, A2, A3 and A6.
 
-**All 14 questions are answered** (user, 2026-12-01): see [Decisions](#decisions). **The spec does not say these things yet.** The changes listed there go in before step 1, as a separate commit, or the plan and the spec disagree and the implementer must report BLOCKED.
+**All 14 questions are answered** (user, 2026-12-01): see [Decisions](#decisions). The spec, discovery and AGENTS.md were changed to match, in the commit after this plan's first one.
 
 ### Check first
 
@@ -143,15 +143,15 @@ By the user, 2026-12-01. *As proposed* unless said otherwise.
 - **Q13 (a).** An urgent call that asks for a later time goes to the receptionist. Other urgent calls are as spec row 4: connect if a suitable lawyer is free, else hand over.
 - **Q14.** The four clients held whoever they name stay held (call 24).
 
-**Changes needed in other documents, before step 1:**
+**Changed in other documents:**
 
 | Where | What |
 |---|---|
 | Spec 5, conflict | Q1, Q2, Q4, Q5 |
 | Spec 5, find a lawyer, availability and row 4 | Q9, Q10, Q13 |
-| Spec 6.1 and 10 | Q6, Q7, Q8, Q11. Also the guard: a lawyer's name after a failed try (Q3) |
+| Spec 3.2, 6.1 and 10 | Q12 (3.2), Q6, Q7, Q8, Q11. Also the guard: a lawyer's name after a failed try (Q3) |
 | Spec 6.2 | Q3 ("The lawyer is named to new callers only"), Q7 |
-| Discovery 7 and call 22 | Q3 ("names their lawyer", "Not named to the caller") |
+| Discovery 7, D3 and call 22 | Q3 ("names their lawyer", "Not named to the caller") |
 | AGENTS.md, code style | Q12 |
 
 ## Report (implementer)
